@@ -1,0 +1,20 @@
+{
+  "name": "math-fighter",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Game edukasi matematika pesawat tempur ramah anak (TK-SD) berbasis web dengan soal adaptif dan pengingat batas waktu layar sehat.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0",
+    "vitest": "^3.0.8"
+  }
+}
