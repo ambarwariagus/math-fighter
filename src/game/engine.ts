@@ -279,7 +279,9 @@ export class MathFighterEngine {
 
       if (!this.paused && !this.preflightMode) {
         this.updateGameplay(dt);
-        this.callbacks.onActiveTick?.(dt);
+        if (!this.paused) {
+          this.callbacks.onActiveTick?.(dt);
+        }
       } else {
         this.updateEffects(dt);
       }

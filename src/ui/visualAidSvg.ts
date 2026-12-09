@@ -84,7 +84,7 @@ export function renderVisualAidSvg(aid: VisualAid): string {
       }
 
       parts.push(
-        `<text x="${6 + leftW + gap / 2}" y="${height / 2 + 8}" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="26" font-weight="700" fill="#0284c7">+</text>`
+        `<text x="${6 + leftW + gap / 2}" y="${height / 2 + 8}" text-anchor="middle" font-family="Lexend, Andika, sans-serif" font-size="26" font-weight="700" fill="#0284c7">+</text>`
       );
 
       const rightStart = 6 + leftW + gap;
@@ -134,7 +134,7 @@ export function renderVisualAidSvg(aid: VisualAid): string {
     }
 
     parts.push(
-      `<text x="${width / 2}" y="${height / 2 + 6}" text-anchor="middle" font-family="Fredoka, sans-serif" font-size="16" font-weight="700" fill="#64748b">VS</text>`
+      `<text x="${width / 2}" y="${height / 2 + 6}" text-anchor="middle" font-family="Lexend, Andika, sans-serif" font-size="16" font-weight="700" fill="#475569">VS</text>`
     );
 
     const rightX = boxW + 38;

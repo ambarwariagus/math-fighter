@@ -156,6 +156,7 @@ export function mountMathModal(container: HTMLElement, opts: QuizModalOptions): 
       choiceButtons.forEach((b) => {
         b.disabled = true;
       });
+      if (landBtn) landBtn.disabled = true;
       opts.sound.stopSpeech();
       opts.sound.playCorrect();
       if (feedbackSlot) {

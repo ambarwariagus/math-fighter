@@ -57,7 +57,7 @@ export function mountParentalGateModal(
 
         ${
           !usesPin
-            ? `<div style="font-family:Fredoka,sans-serif;font-size:1.5rem;text-align:center;background:#f0f9ff;padding:12px;border-radius:14px;margin:12px 0;color:#0369a1;">
+            ? `<div style="font-family:var(--font-display);font-size:1.55rem;font-weight:700;font-variant-numeric:tabular-nums;text-align:center;background:#f0f9ff;padding:12px;border-radius:14px;margin:12px 0;color:#0369a1;">
                 ${challenge.prompt}
               </div>`
             : '<div style="height:10px"></div>'
@@ -135,6 +135,7 @@ export function mountParentDashboard(
   let currentProfile = profile;
   let currentPinHash = store.parentPinHash;
   let toastMessage = '';
+  let toastKind: 'success' | 'error' = 'success';
   let confirmingDelete = false;
 
   const render = (): void => {
@@ -161,7 +162,7 @@ export function mountParentDashboard(
 
         ${
           toastMessage
-            ? `<div class="quiz-feedback success" style="margin-bottom:10px;">✅ ${escapeHtml(toastMessage)}</div>`
+            ? `<div class="quiz-feedback ${toastKind === 'error' ? 'hint' : 'success'}" style="margin-bottom:10px;">${toastKind === 'error' ? '⚠️' : '✅'} ${escapeHtml(toastMessage)}</div>`
             : ''
         }
 
@@ -193,15 +194,21 @@ export function mountParentDashboard(
         (updated, msg) => {
           currentProfile = updated;
           toastMessage = msg;
+          toastKind = 'success';
           confirmingDelete = false;
           callbacks.onUpdateProfile(updated);
           render();
+          container.scrollTop = 0;
         },
-        (nextHash, msg) => {
+        (nextHash, msg, isError) => {
           currentPinHash = nextHash;
           toastMessage = msg;
-          callbacks.onUpdatePinHash(nextHash);
+          toastKind = isError ? 'error' : 'success';
+          if (!isError) {
+            callbacks.onUpdatePinHash(nextHash);
+          }
           render();
+          container.scrollTop = 0;
         },
         () => {
           confirmingDelete = !confirmingDelete;
@@ -419,7 +426,7 @@ function bindSettingsHandlers(
   profile: PlayerProfile,
   _pinHash: string | null,
   onProfileSaved: (updated: PlayerProfile, msg: string) => void,
-  onPinSaved: (nextHash: string | null, msg: string) => void,
+  onPinSaved: (nextHash: string | null, msg: string, isError: boolean) => void,
   onToggleConfirmDelete: () => void,
   onConfirmedDelete: () => void
 ): void {
@@ -504,10 +511,10 @@ function bindSettingsHandlers(
   container.querySelector('#save-pin-btn')?.addEventListener('click', () => {
     const pinVal = container.querySelector<HTMLInputElement>('#cfg-pin-input')?.value ?? '';
     if (!isValidPinFormat(pinVal)) {
-      onPinSaved(_pinHash, 'PIN harus berupa tepat 4 digit angka (contoh: 1234).');
+      onPinSaved(_pinHash, 'PIN harus berupa tepat 4 digit angka (contoh: 1234).', true);
       return;
     }
-    onPinSaved(hashPin(pinVal), 'PIN Orang Tua 4 digit berhasil disimpan!');
+    onPinSaved(hashPin(pinVal), 'PIN Orang Tua 4 digit berhasil disimpan!', false);
   });
 
   container.querySelector('#request-delete-profile-btn')?.addEventListener('click', onToggleConfirmDelete);

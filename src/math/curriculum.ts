@@ -181,7 +181,7 @@ function genCompare(rng: RandomFn, difficulty: number): MathQuestion {
       id: nextId(),
       topic: 'compare',
       difficulty,
-      prompt: askBigger ? `Mana yang lebih BANYAK?` : `Mana yang lebih SEDIKIT?`,
+      prompt: askBigger ? `Mana yang lebih banyak?` : `Mana yang lebih sedikit?`,
       subPrompt: `Bandingkan kelompok kiri dan kanan`,
       visualAid: { kind: 'compare_groups', item, left, right },
       choices,
@@ -489,10 +489,19 @@ function genFraction(rng: RandomFn, difficulty: number): MathQuestion {
 
     const candidateSet = new Set<string>([correct]);
     const candidates: string[] = [];
-    for (let n = 1; n <= denominator; n += 1) {
+    for (let n = 1; n < denominator; n += 1) {
       candidates.push(`${n}/${denominator}`);
     }
-    candidates.push(`${numerator}/${denominator + 1}`, `${denominator}/${numerator + 1}`);
+    candidates.push(
+      `${numerator}/${denominator + 1}`,
+      `${numerator}/${denominator + 2}`,
+      '1/2',
+      '1/3',
+      '1/4',
+      '2/3',
+      '3/4',
+      '2/5'
+    );
 
     for (const c of shuffle(rng, candidates)) {
       if (candidateSet.size >= 4) break;
@@ -542,7 +551,7 @@ function genFraction(rng: RandomFn, difficulty: number): MathQuestion {
     subPrompt: 'Penyebutnya sudah sama, hitung bagian atasnya saja!',
     choices: numChoices,
     correctAnswer: correct,
-    hint: `Karena penyebut sama (${denominator}), cukup hitung ${a} ${op} ${b} = ${res}.`,
+    hint: `Karena penyebut sudah sama (${denominator}), cukup hitung bagian atasnya: ${a} ${op} ${b}.`,
     speechText: `Berapa hasil ${a} per ${denominator} ${isAdd ? 'ditambah' : 'dikurangi'} ${b} per ${denominator}?`,
   };
 }
@@ -600,7 +609,7 @@ function genMixed(rng: RandomFn, difficulty: number): MathQuestion {
         subPrompt: 'Operasi bilangan bulat positif dan negatif',
         choices: buildNumericChoices(rng, ans, { allowNegative: true }),
         correctAnswer: String(ans),
-        hint: `Bayangkan suhu ${neg}° lalu naik ${add}°. Hasilnya ${ans}.`,
+        hint: `Bayangkan suhu mulai dari ${neg}° lalu naik ${add}° ke arah positif.`,
         speechText: `Berapa hasil negatif ${Math.abs(neg)} ditambah ${add}?`,
       };
     }

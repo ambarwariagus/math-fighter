@@ -52,5 +52,4 @@ export const FIRE_COOLDOWN_SEC = 0.26;
 export const BULLET_SPEED = 620;
 export const BULLET_RADIUS = 6;
 
-export const TOUCH_FINGER_OFFSET_Y = 56;
 export const INVULNERABLE_DURATION_SEC = 1.4;

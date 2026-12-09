@@ -228,17 +228,27 @@ export class MathFighterApp {
       }
     });
 
-    // Virtual fire button (pointer down/up)
-    const setFire = (active: boolean): void => {
-      this.engine.setExternalFireHeld(active);
+    // Virtual fire button with pointer capture for reliable mobile multi-touch
+    let firePointerId: number | null = null;
+    const releaseFire = (e: PointerEvent): void => {
+      if (firePointerId !== e.pointerId) return;
+      firePointerId = null;
+      this.engine.setExternalFireHeld(false);
     };
     this.hudFirePadBtnEl.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      setFire(true);
+      if (firePointerId !== null) return;
+      firePointerId = e.pointerId;
+      this.engine.setExternalFireHeld(true);
+      try {
+        this.hudFirePadBtnEl.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore if pointer capture is unavailable
+      }
     });
-    this.hudFirePadBtnEl.addEventListener('pointerup', () => setFire(false));
-    this.hudFirePadBtnEl.addEventListener('pointerleave', () => setFire(false));
-    this.hudFirePadBtnEl.addEventListener('pointercancel', () => setFire(false));
+    this.hudFirePadBtnEl.addEventListener('pointerup', releaseFire);
+    this.hudFirePadBtnEl.addEventListener('pointercancel', releaseFire);
+    this.hudFirePadBtnEl.addEventListener('lostpointercapture', releaseFire);
   }
 
   private initEngine(): void {
@@ -601,6 +611,10 @@ export class MathFighterApp {
       this.openDailyLimitLock(refreshed);
       return;
     }
+    if (evaluation.status === 'EYE_BREAK_DUE') {
+      this.openEyeBreak(refreshed, () => this.beginMissionForProfile(this.activeProfile ?? refreshed));
+      return;
+    }
 
     // Increment session counter & prepare plane on runway (fuel = 0, ammo = 0)
     const withSession: PlayerProfile = {
@@ -843,7 +857,7 @@ export class MathFighterApp {
     });
   }
 
-  private openEyeBreak(profile: PlayerProfile): void {
+  private openEyeBreak(profile: PlayerProfile, onAfterBreak?: () => void): void {
     this.clearOverlay();
     this.currentView = 'eyebreak';
     this.activeOverlayCleanup = mountEyeBreakModal(
@@ -858,6 +872,10 @@ export class MathFighterApp {
           });
         }
         this.clearOverlay();
+        if (onAfterBreak) {
+          onAfterBreak();
+          return;
+        }
         this.currentView = 'playing';
         this.engine.resume();
       }

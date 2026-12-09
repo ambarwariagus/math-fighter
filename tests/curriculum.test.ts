@@ -74,4 +74,24 @@ describe('Kurikulum Merdeka Math Generator (Level 1–12)', () => {
       }
     }
   });
+
+  it('produces 4 unique proper-fraction choices at Level 6 and non-spoiler hints at Level 7–10', () => {
+    const rng = createSeededRng(2026);
+    for (let i = 0; i < 40; i += 1) {
+      const f6 = generateQuestion(6, 'fraction', rng);
+      expect(f6.choices).toHaveLength(4);
+      expect(new Set(f6.choices).size).toBe(4);
+      for (const ch of f6.choices) {
+        const [num, den] = ch.split('/').map(Number);
+        expect(num).toBeGreaterThan(0);
+        expect(num).toBeLessThan(den);
+      }
+
+      const f7 = generateQuestion(7, 'fraction', rng);
+      expect(f7.hint).not.toContain(`= ${f7.correctAnswer.split('/')[0]}`);
+
+      const m10 = generateQuestion(10, 'mixed', rng);
+      expect(m10.hint).not.toContain('Hasilnya ');
+    }
+  });
 });
