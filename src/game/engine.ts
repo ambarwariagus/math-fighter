@@ -172,7 +172,7 @@ export class MathFighterEngine {
     this.floatingTexts = [];
     this.preflightMode = true;
     this.paused = true;
-    this.input.reset();
+    this.input.setActive(false);
     this.emitHud();
     this.startLoop();
   }
@@ -184,6 +184,7 @@ export class MathFighterEngine {
     this.player.invulnerableTimer = 1.0;
     this.preflightMode = false;
     this.paused = false;
+    this.input.setActive(true);
     this.ammoDepletionDelay = -1;
     this.spawnBurst(this.player.x, this.player.y + 20, '#fde047', 16, 'star');
     this.addFloatingText(this.player.x, this.player.y - 36, 'Lepas Landas!', '#fef08a');
@@ -195,7 +196,7 @@ export class MathFighterEngine {
     this.player.fuel = Math.min(MAX_FUEL, this.player.fuel + amount);
     this.player.invulnerableTimer = Math.max(this.player.invulnerableTimer, INVULNERABLE_DURATION_SEC);
     this.spawnBurst(this.player.x, this.player.y, '#fb923c', 14, 'star');
-    this.addFloatingText(this.player.x, this.player.y - 34, '⛽ Bensin Penuh!', '#fdba74');
+    this.addFloatingText(this.player.x, this.player.y - 34, '⛽ Bahan Bakar Penuh!', '#fdba74');
     this.emitHud();
   }
 
@@ -224,12 +225,13 @@ export class MathFighterEngine {
 
   pause(): void {
     this.paused = true;
-    this.input.reset();
+    this.input.setActive(false);
   }
 
   resume(): void {
     if (this.preflightMode) return;
     this.paused = false;
+    this.input.setActive(true);
     this.lastTimestamp = performance.now();
     this.startLoop();
   }

@@ -4,9 +4,9 @@ export const VIRTUAL_WIDTH = 480;
 export const VIRTUAL_HEIGHT = 760;
 
 // Vertical clearance below the 3-row top HUD and above the bottom Fire/Star Power HUD
-export const HUD_SAFE_TOP_Y = 205;
-export const BOSS_HOVER_Y = HUD_SAFE_TOP_Y + 72; // 277: keeps boss body + HP bar cleanly below HUD
-export const PLAYER_MIN_Y = HUD_SAFE_TOP_Y + 25; // 230: keeps player plane below top HUD
+export const HUD_SAFE_TOP_Y = 152;
+export const BOSS_HOVER_Y = HUD_SAFE_TOP_Y + 44; // 196: classic upper-arena boss hover, clear of top HUD
+export const PLAYER_MIN_Y = HUD_SAFE_TOP_Y + 34; // 186: keeps player plane nose cleanly below top HUD
 export const PLAYER_MAX_Y = VIRTUAL_HEIGHT - 118; // 642: keeps player plane above bottom Fire button
 
 export const PLAYER_RADIUS = 24;

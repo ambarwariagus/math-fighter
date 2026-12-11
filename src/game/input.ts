@@ -28,9 +28,11 @@ export class GameInputController {
   private totalDragDistance = 0;
   private tapTarget: { x: number; y: number } | null = null;
   private externalFireHeld = false;
+  private active = false;
   private canvas: HTMLCanvasElement;
 
   private readonly onKeyDown = (e: KeyboardEvent): void => {
+    if (!this.active) return;
     if (
       e.code === 'ArrowLeft' ||
       e.code === 'ArrowRight' ||
@@ -67,7 +69,7 @@ export class GameInputController {
   };
 
   private readonly onPointerDown = (e: PointerEvent): void => {
-    if (this.pointerId !== null) return;
+    if (!this.active || this.pointerId !== null) return;
     const pos = this.toVirtualCoords(e);
     if (!pos) return;
     this.pointerId = e.pointerId;
@@ -105,13 +107,19 @@ export class GameInputController {
     if (this.pointerId !== e.pointerId) return;
     const pos = this.toVirtualCoords(e);
     // Quick tap without dragging -> glide plane smoothly to the tapped point (kid-friendly for TK!)
-    if (pos && this.totalDragDistance < TAP_MAX_TRAVEL_PX) {
+    if (this.active && pos && this.totalDragDistance < TAP_MAX_TRAVEL_PX) {
       const offsetY = e.pointerType === 'touch' ? TAP_TOUCH_OFFSET_Y : 0;
       this.tapTarget = {
         x: Math.max(30, Math.min(VIRTUAL_WIDTH - 30, pos.x)),
         y: Math.max(PLAYER_MIN_Y, Math.min(PLAYER_MAX_Y, pos.y - offsetY)),
       };
     }
+    this.pointerId = null;
+    this.totalDragDistance = 0;
+  };
+
+  private readonly onPointerCancel = (e: PointerEvent): void => {
+    if (this.pointerId !== e.pointerId) return;
     this.pointerId = null;
     this.totalDragDistance = 0;
   };
@@ -124,7 +132,8 @@ export class GameInputController {
     canvas.addEventListener('pointerdown', this.onPointerDown);
     canvas.addEventListener('pointermove', this.onPointerMove);
     canvas.addEventListener('pointerup', this.onPointerUp);
-    canvas.addEventListener('pointercancel', this.onPointerUp);
+    canvas.addEventListener('pointercancel', this.onPointerCancel);
+    canvas.addEventListener('lostpointercapture', this.onPointerCancel);
   }
 
   private toVirtualCoords(e: PointerEvent): { x: number; y: number } | null {
@@ -134,6 +143,13 @@ export class GameInputController {
       x: ((e.clientX - rect.left) / rect.width) * VIRTUAL_WIDTH,
       y: ((e.clientY - rect.top) / rect.height) * VIRTUAL_HEIGHT,
     };
+  }
+
+  setActive(active: boolean): void {
+    this.active = active;
+    if (!active) {
+      this.reset();
+    }
   }
 
   setExternalFireHeld(held: boolean): void {
@@ -193,6 +209,7 @@ export class GameInputController {
     this.canvas.removeEventListener('pointerdown', this.onPointerDown);
     this.canvas.removeEventListener('pointermove', this.onPointerMove);
     this.canvas.removeEventListener('pointerup', this.onPointerUp);
-    this.canvas.removeEventListener('pointercancel', this.onPointerUp);
+    this.canvas.removeEventListener('pointercancel', this.onPointerCancel);
+    this.canvas.removeEventListener('lostpointercapture', this.onPointerCancel);
   }
 }

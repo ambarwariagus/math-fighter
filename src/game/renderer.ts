@@ -407,7 +407,7 @@ export class GameRenderer {
       const barW = e.kind === 'boss' ? 88 : 38;
       const barH = e.kind === 'boss' ? 8 : 5;
       const bx = e.x - barW / 2;
-      const by = e.y - e.radius - (e.kind === 'boss' ? 22 : 13);
+      const by = e.kind === 'boss' ? e.y - 48 : e.y - e.radius - 13;
       const ratio = Math.max(0, e.hp / e.maxHp);
 
       ctx.save();
@@ -565,20 +565,36 @@ export class GameRenderer {
 
     ctx.restore();
 
-    // Low fuel / low ammo floating hint near ship
+    // Low fuel / low ammo floating hint near ship (auto-sized pill clamped inside viewport)
     if (!preflightMode && (player.fuel <= 20 || player.ammo <= 4)) {
-      const pulse = 0.6 + 0.4 * Math.sin(timeSec * 10);
+      const pulse = 0.65 + 0.35 * Math.sin(timeSec * 10);
+      const isFuelLow = player.fuel <= 20;
+      const label = isFuelLow ? '⛽ Bahan Bakar Menipis!' : '⚡ Amunisi Menipis!';
       ctx.save();
       ctx.globalAlpha = pulse;
-      ctx.font = '700 14px Lexend, Andika, sans-serif';
+      ctx.font = '700 13px Lexend, Andika, sans-serif';
       ctx.textAlign = 'center';
-      const label = player.fuel <= 20 ? '⛽ Bensin Menipis!' : '⚡ Peluru Menipis!';
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+      ctx.textBaseline = 'middle';
+
+      const padX = 12;
+      const pillW = Math.ceil(ctx.measureText(label).width + padX * 2);
+      const pillH = 26;
+      const pillCenterX = Math.max(
+        pillW / 2 + 8,
+        Math.min(VIRTUAL_WIDTH - pillW / 2 - 8, player.x)
+      );
+      const pillY = Math.min(VIRTUAL_HEIGHT - pillH - 12, player.y + 32);
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+      ctx.strokeStyle = isFuelLow ? 'rgba(253, 186, 116, 0.55)' : 'rgba(125, 211, 252, 0.55)';
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.roundRect(player.x - 62, player.y + 32, 124, 22, 11);
+      ctx.roundRect(pillCenterX - pillW / 2, pillY, pillW, pillH, pillH / 2);
       ctx.fill();
-      ctx.fillStyle = player.fuel <= 20 ? '#fdba74' : '#7dd3fc';
-      ctx.fillText(label, player.x, player.y + 47);
+      ctx.stroke();
+
+      ctx.fillStyle = isFuelLow ? '#fdba74' : '#7dd3fc';
+      ctx.fillText(label, pillCenterX, pillY + pillH / 2 + 0.5);
       ctx.restore();
     }
   }
