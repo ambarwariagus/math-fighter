@@ -121,4 +121,40 @@ describe('Adaptive Math Engine', () => {
     state = recordAnswer(state, dueQ, true, 3800, tDay11);
     expect(state.spacedReviews).toHaveLength(0);
   });
+
+  it('avoids repeating the same topic consecutively and cycles across available topics', () => {
+    let state = createAdaptiveState('sd56');
+    const seenTopics: string[] = [];
+
+    for (let i = 0; i < 12; i += 1) {
+      const q = nextAdaptiveQuestion(state, () => 0.15);
+      if (seenTopics.length > 0) {
+        expect(q.topic).not.toBe(seenTopics[seenTopics.length - 1]);
+      }
+      seenTopics.push(q.topic);
+      state = recordAnswer(state, q, true, 4000);
+    }
+
+    // Should have covered at least 4 distinct topics across 12 questions
+    expect(new Set(seenTopics).size).toBeGreaterThanOrEqual(4);
+  });
+
+  it('never hammers the same topic back-to-back after a wrong answer in Grade 3, while still scheduling interleaved review', () => {
+    const t0 = new Date(2026, 11, 11, 10, 0).getTime();
+    let state = createAdaptiveState('sd34');
+    const divQ = generateQuestion(6, 'division', () => 0.2);
+
+    // Child misses a division question
+    state = recordAnswer(state, divQ, false, 7000, t0);
+
+    // Very next question (even with low rng that triggers review) must NOT be division again
+    const qAfterMiss = nextAdaptiveQuestion(state, () => 0.05, t0 + 15_000);
+    expect(qAfterMiss.topic).not.toBe('division');
+
+    // After answering one different topic, interleaved spaced review brings division back
+    state = recordAnswer(state, qAfterMiss, true, 4000, t0 + 30_000);
+    const qReview = nextAdaptiveQuestion(state, () => 0.1, t0 + 45_000);
+    expect(qReview.topic).toBe('division');
+    expect(qReview.isSpacedReview).toBe(true);
+  });
 });

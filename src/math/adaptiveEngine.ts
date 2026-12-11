@@ -84,10 +84,16 @@ export function nextAdaptiveQuestion(
   );
   const validTopics = getTopicsForDifficulty(targetDifficulty);
 
+  const lastAnswer = state.recentAnswers[state.recentAnswers.length - 1];
+  const lastSameSessionTopic =
+    lastAnswer && now - lastAnswer.timestamp < HOUR_MS ? lastAnswer.topic : undefined;
+  const canPickTopic = (topic: MathTopic): boolean =>
+    validTopics.includes(topic) && (validTopics.length <= 1 || topic !== lastSameSessionTopic);
+
   // 1. Prioritize overdue inter-session spaced reviews (24h / 3d / 7d) matching current grade level
   const spacedList = state.spacedReviews ?? [];
   const dueInterSession = spacedList.find(
-    (item) => item.stage >= 1 && item.dueAt <= now && validTopics.includes(item.topic)
+    (item) => item.stage >= 1 && item.dueAt <= now && canPickTopic(item.topic)
   );
   if (dueInterSession && rng() < 0.78) {
     return {
@@ -96,25 +102,38 @@ export function nextAdaptiveQuestion(
     };
   }
 
-  // 2. Otherwise surface intra-session review items (stage 0 or legacy reviewQueue)
+  // 2. Surface intra-session spaced review ONLY after at least 1 other topic (true interleaved spacing)
   const dueIntraSession = spacedList.find(
-    (item) => item.stage === 0 && item.dueAt <= now && validTopics.includes(item.topic)
+    (item) => item.stage === 0 && item.dueAt <= now && canPickTopic(item.topic)
   );
-  if (dueIntraSession && rng() < 0.55) {
+  if (dueIntraSession && rng() < 0.45) {
     return {
       ...generateQuestion(targetDifficulty, dueIntraSession.topic, rng),
       isSpacedReview: true,
     };
   }
 
+  // Legacy reviewQueue fallback only when no spacedReviews entries exist
   let chosenTopic: MathTopic | undefined;
   let isReview = false;
-  if (state.reviewQueue.length > 0 && rng() < 0.55) {
-    const candidate = state.reviewQueue.find((t) => validTopics.includes(t));
+  if (spacedList.length === 0 && state.reviewQueue.length > 0 && rng() < 0.45) {
+    const candidate = state.reviewQueue.find((t) => canPickTopic(t));
     if (candidate) {
       chosenTopic = candidate;
       isReview = true;
     }
+  }
+
+  // 3. Fresh topic selection: avoid consecutive repeats and balance coverage across the level
+  if (!chosenTopic && validTopics.length > 1) {
+    const lastTopic = lastAnswer?.topic;
+    const nonRepeating = lastTopic ? validTopics.filter((t) => t !== lastTopic) : validTopics;
+    const recentWindow = state.recentAnswers
+      .slice(-(validTopics.length - 1))
+      .map((r) => r.topic);
+    const fresher = nonRepeating.filter((t) => !recentWindow.includes(t));
+    const pool = fresher.length > 0 ? fresher : nonRepeating;
+    chosenTopic = pool[Math.floor(rng() * pool.length)];
   }
 
   return {

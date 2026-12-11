@@ -145,7 +145,7 @@ export const GRADE_PRESETS: Record<GradePreset, GradePresetInfo> = {
     shortLabel: 'SD 1–2',
     ageRange: '6–8 tahun · Lv 3–5',
     curriculumSummary:
-      'Penjumlahan & pengurangan 1–100, tanda < = >, perkalian awal (×2–×5) & pembagian dasar',
+      'Penjumlahan & pengurangan 1–100, pasangan angka 10, tanda < = >, perkalian awal (×2, ×3, ×4, ×5, ×10), pembagian dasar & soal cerita',
     initialLevel: 3.0,
     recommendedMin: 3,
     recommendedMax: 5,
@@ -156,7 +156,7 @@ export const GRADE_PRESETS: Record<GradePreset, GradePresetInfo> = {
     shortLabel: 'SD 3–4',
     ageRange: '9–10 tahun · Lv 6–8',
     curriculumSummary:
-      'Perkalian & pembagian 1–100, bilangan ribuan, pecahan visual & senilai, operasi campuran awal',
+      'Perkalian & pembagian sampai 12×12, bilangan ratusan–ribuan, pecahan visual, pecahan senilai, pecahan penyebut sama & operasi campuran awal',
     initialLevel: 6.0,
     recommendedMin: 6,
     recommendedMax: 8,
@@ -167,7 +167,7 @@ export const GRADE_PRESETS: Record<GradePreset, GradePresetInfo> = {
     shortLabel: 'SD 5–6',
     ageRange: '11–12 tahun · Lv 9–12',
     curriculumSummary:
-      'Operasi campuran & kurung, bilangan negatif, desimal & persen, pangkat dua, KPK & soal cerita',
+      'Pecahan beda penyebut & perkalian pecahan, desimal & persen, operasi campuran, aljabar 1 langkah, bilangan negatif, pangkat dua, KPK, FPB & rata-rata',
     initialLevel: 9.0,
     recommendedMin: 9,
     recommendedMax: 12,
