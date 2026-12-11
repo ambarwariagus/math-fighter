@@ -51,11 +51,11 @@ Perlawanan musuh meningkat secara landai mengikuti sektor dan jenjang agar perja
 | **Sektor 4–5** | **Formasi Berpasangan** (2 musuh dengan celah menghindar lebar) & **UFO Penembak** (1 bola plasma pelan). Mini-Boss Fase 2 mulai memakai pola 2 bola lebar (SD 1–6). |
 | **Sektor 6–9** | **Drone Pengejar Lembut (*Seeker*, S6+)** bercincin oranye, **Drone Berlapis (2 HP, S7+)** bercincin biru es, & **UFO 3 HP (S8+)**. |
 | **Sektor 10–14** | **Asteroid Pecah (*Splitter*, 3 HP)** ber-retak kuning terbelah jadi 2 pecahan kecil saat hancur. Mini-Boss Fase 2 (SD 3–6) memakai kipas 3 bola lebar & pelan. |
-| **Sektor 15+** | **Batas Aman (*Asymptotic Cap*)**: kecepatan peluru, HP bos, dan kuota sektor berhenti naik agar Sektor 15–20+ tetap bisa ditaklukkan. |
+| **Sektor 15+** | **Batas Aman (*Asymptotic Cap*)**: kecepatan bola energi, HP bos, dan kuota sektor berhenti naik agar Sektor 15–20+ tetap bisa ditaklukkan. |
 
 ### Pengaman *Fair-Play* & Bonus Pickup
-- **Batas Peluru & Musuh di Layar:** Maksimal **2 bola / 5 musuh** (TK), **3 bola / 6 musuh** (SD 1–2), dan **4 bola / 7 musuh** (SD 3–6) pada satu waktu — kecepatan peluru selalu jauh lebih lambat dari kecepatan pesawat pemain (`330 px/s`).
-- **Pembersihan Peluru Otomatis:** Seluruh peluru musuh otomatis hilang setiap selesai menjawab soal (Stasiun Bahan Bakar, Amunisi, Bengkel Perisai) atau saat Mini-Boss kalah.
+- **Batas Bola Energi & Musuh di Layar:** Maksimal **2 bola / 5 musuh** (TK), **3 bola / 6 musuh** (SD 1–2), dan **4 bola / 7 musuh** (SD 3–6) pada satu waktu — kecepatan bola energi musuh selalu jauh lebih lambat dari kecepatan pesawat pemain (`330 px/s`).
+- **Pembersihan Bola Energi Otomatis:** Seluruh bola energi musuh otomatis hilang setiap selesai menjawab soal (Stasiun Bahan Bakar, Amunisi, Bengkel Perisai), setelah Jeda Mata 20-20-20, atau saat Mini-Boss kalah.
 - **Pickup Bonus Baru:** Selain `⭐ Bintang`, `⛽ +10% Bahan Bakar`, dan `⚡ +4 Amunisi`, Mini-Boss & UFO dapat menjatuhkan **`🛡️ Perisai +1`** (saat perisai berkurang) dan **`🧲 Magnet Bintang`** (menarik semua bintang & drop selama 6 detik).
 
 ---

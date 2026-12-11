@@ -182,7 +182,7 @@ export class SoundSynth {
   }
 
   speakQuestion(text: string, force = false): void {
-    if (!force && !this.voiceEnabled) return;
+    if (!force && (!this.enabled || !this.voiceEnabled)) return;
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     try {
       window.speechSynthesis.cancel();

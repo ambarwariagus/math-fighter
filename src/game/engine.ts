@@ -1,6 +1,5 @@
 import type { SoundSynth } from '../audio/soundSynth';
 import {
-  BOSS_HOVER_Y,
   BULLET_RADIUS,
   BULLET_SPEED,
   FIRE_COOLDOWN_SEC,
@@ -11,7 +10,6 @@ import {
   MAX_FUEL,
   MAX_SHIELD,
   PLAYER_MAX_Y,
-  PLAYER_MIN_Y,
   PLAYER_RADIUS,
   PLAYER_SPEED,
   PLAYER_START_Y,
@@ -84,6 +82,7 @@ export class MathFighterEngine {
   private ammoDepletionDelay = -1;
   private timeSec = 0;
   private shakeTimer = 0;
+  private hudSafeTopY = HUD_SAFE_TOP_Y;
   private currentSkyPhase = 0;
   private hudEmitTimer = 0;
 
@@ -163,6 +162,19 @@ export class MathFighterEngine {
     this.renderFrame();
   }
 
+  setHudSafeTopY(virtualBottomY: number): void {
+    if (!Number.isFinite(virtualBottomY) || virtualBottomY <= 0) return;
+    this.hudSafeTopY = Math.max(136, Math.min(235, Math.ceil(virtualBottomY)));
+  }
+
+  private getBossHoverY(): number {
+    return this.hudSafeTopY + 52;
+  }
+
+  private getPlayerMinY(): number {
+    return this.hudSafeTopY + 36;
+  }
+
   resetForNewMission(config: GameConfig): void {
     this.config = { ...config };
     this.sector = 1;
@@ -237,6 +249,14 @@ export class MathFighterEngine {
     this.spawnBurst(this.player.x, this.player.y, '#4ade80', 18, 'star');
     this.addFloatingText(this.player.x, this.player.y - 36, '🛡️ Perisai Pulih!', '#86efac');
     this.emitHud();
+  }
+
+  grantSafeResume(): void {
+    this.enemyBullets = [];
+    this.player.invulnerableTimer = Math.max(
+      this.player.invulnerableTimer,
+      INVULNERABLE_DURATION_SEC
+    );
   }
 
   pause(): void {
@@ -356,13 +376,14 @@ export class MathFighterEngine {
       this.player.x += snap.moveX * PLAYER_SPEED * dt;
       this.player.y += snap.moveY * PLAYER_SPEED * dt;
     } else if (snap.tapTarget) {
+      const targetY = Math.max(this.getPlayerMinY(), Math.min(PLAYER_MAX_Y, snap.tapTarget.y));
       const dx = snap.tapTarget.x - this.player.x;
-      const dy = snap.tapTarget.y - this.player.y;
+      const dy = targetY - this.player.y;
       const dist = Math.hypot(dx, dy);
       const step = PLAYER_SPEED * 1.2 * dt;
       if (dist <= Math.max(6, step)) {
         this.player.x = snap.tapTarget.x;
-        this.player.y = snap.tapTarget.y;
+        this.player.y = targetY;
         this.input.clearTapTarget();
       } else {
         this.player.x += (dx / dist) * step;
@@ -371,7 +392,7 @@ export class MathFighterEngine {
     }
 
     this.player.x = Math.max(30, Math.min(VIRTUAL_WIDTH - 30, this.player.x));
-    this.player.y = Math.max(PLAYER_MIN_Y, Math.min(PLAYER_MAX_Y, this.player.y));
+    this.player.y = Math.max(this.getPlayerMinY(), Math.min(PLAYER_MAX_Y, this.player.y));
     this.player.vx = dt > 0 ? (this.player.x - prevX) / dt : 0;
     this.player.vy = dt > 0 ? (this.player.y - prevY) / dt : 0;
 
@@ -451,8 +472,9 @@ export class MathFighterEngine {
       if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
 
       if (e.kind === 'boss') {
-        if (e.y < BOSS_HOVER_Y) {
-          e.y += 115 * dt;
+        const bossHoverY = this.getBossHoverY();
+        if (e.y < bossHoverY) {
+          e.y = Math.min(bossHoverY, e.y + 115 * dt);
         } else {
           const isPhase2 = e.hp <= Math.ceil(e.maxHp / 2);
           if (isPhase2 && !e.phase2Announced) {
@@ -505,7 +527,7 @@ export class MathFighterEngine {
         if (
           e.kind === 'ufo' &&
           combat.ufoCanShoot &&
-          e.y > HUD_SAFE_TOP_Y + 8 &&
+          e.y > this.hudSafeTopY + 12 &&
           e.y < VIRTUAL_HEIGHT * 0.54
         ) {
           if (e.chargeTimer > 0) {
@@ -875,7 +897,7 @@ export class MathFighterEngine {
       chargeTimer: 0,
       phase2Announced: false,
     });
-    this.addFloatingText(VIRTUAL_WIDTH / 2, BOSS_HOVER_Y + 75, '✨ Mini-Boss Muncul! ✨', '#fde047');
+    this.addFloatingText(VIRTUAL_WIDTH / 2, this.getBossHoverY() + 72, '✨ Mini-Boss Muncul! ✨', '#fde047');
   }
 
   private handleEnemyDestroyed(enemy: Enemy, index: number): void {

@@ -1,6 +1,6 @@
 import type { SoundSynth } from '../audio/soundSynth';
 import type { PlayerProfile } from '../storage/profileStore';
-import { formatHourMinute } from '../wellbeing/screenTimeManager';
+import { ensureTodayUsage, formatHourMinute } from '../wellbeing/screenTimeManager';
 import { activateDialogFocus } from './dialogFocus';
 import { escapeHtml } from './escapeHtml';
 
@@ -132,9 +132,10 @@ export function mountDailyLimitModal(
   onOpenParentGate: () => void,
   onBackToHome: () => void
 ): () => void {
+  const today = ensureTodayUsage(profile.dailyUsage);
   const accuracy =
-    profile.dailyUsage.solvedToday > 0
-      ? Math.round((profile.dailyUsage.correctToday / profile.dailyUsage.solvedToday) * 100)
+    today.solvedToday > 0
+      ? Math.round((today.correctToday / today.solvedToday) * 100)
       : 0;
 
   container.className = 'overlay-screen';
@@ -148,7 +149,7 @@ export function mountDailyLimitModal(
 
       <div class="stat-grid">
         <div class="stat-box">
-          <strong>${profile.dailyUsage.correctToday}</strong>
+          <strong>${today.correctToday}</strong>
           <span>Soal Benar</span>
         </div>
         <div class="stat-box">
@@ -156,7 +157,7 @@ export function mountDailyLimitModal(
           <span>Akurasi</span>
         </div>
         <div class="stat-box">
-          <strong>Sektor ${profile.dailyUsage.bestSectorToday}</strong>
+          <strong>S${today.bestSectorToday}</strong>
           <span>Rekor Hari Ini</span>
         </div>
       </div>

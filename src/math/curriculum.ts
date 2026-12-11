@@ -166,7 +166,6 @@ function genCounting(rng: RandomFn, difficulty: number): MathQuestion {
     topic: 'counting',
     difficulty,
     prompt: `Ada berapa ${itemName} di gambar?`,
-    subPrompt: 'Hitung pelan-pelan satu per satu ya!',
     visualAid: { kind: 'count_items', item, count },
     choices,
     correctAnswer: String(count),
@@ -196,7 +195,6 @@ function genCompare(rng: RandomFn, difficulty: number): MathQuestion {
       topic: 'compare',
       difficulty,
       prompt: askBigger ? `Mana yang lebih banyak?` : `Mana yang lebih sedikit?`,
-      subPrompt: `Bandingkan kelompok kiri dan kanan`,
       visualAid: { kind: 'compare_groups', item, left, right },
       choices,
       correctAnswer,
@@ -478,7 +476,6 @@ function genAddition(rng: RandomFn, difficulty: number): MathQuestion {
       topic: 'addition',
       difficulty,
       prompt: `${a} + ${b} = ?`,
-      subPrompt: 'Gabungkan semua gambar untuk menemukan jumlahnya!',
       visualAid: { kind: 'combine_items', item, left: a, right: b, operator: '+' },
       choices: buildNumericChoices(rng, ans, { count: difficulty === 1 ? 3 : 4, minVal: 1 }),
       correctAnswer: String(ans),
@@ -627,7 +624,6 @@ function genSubtraction(rng: RandomFn, difficulty: number): MathQuestion {
       topic: 'subtraction',
       difficulty,
       prompt: `${a} − ${b} = ?`,
-      subPrompt: 'Hitung sisa gambar yang tidak dicoret!',
       visualAid: { kind: 'combine_items', item, left: a, right: b, operator: '-' },
       choices: buildNumericChoices(rng, ans, { count: 4, minVal: 0 }),
       correctAnswer: String(ans),
@@ -820,7 +816,10 @@ function genMultiplication(rng: RandomFn, difficulty: number): MathQuestion {
     } else if (a >= 10) {
       const tens = Math.floor(a / 10) * 10;
       const ones = a % 10;
-      mulHint = `Pecah menjadi (${tens} × ${b}) + (${ones} × ${b}) = ${tens * b} + ${ones * b}.`;
+      mulHint =
+        ones === 0
+          ? `Trik puluhan bulat: hitung ${a / 10} × ${b} dulu, lalu tambahkan angka 0 di belakangnya!`
+          : `Pecah menjadi (${tens} × ${b}) + (${ones} × ${b}) = ${tens * b} + ${ones * b}.`;
     } else {
       mulHint = buildBasicMultiplicationHint(a, b);
     }
@@ -850,7 +849,10 @@ function genMultiplication(rng: RandomFn, difficulty: number): MathQuestion {
       prompt: `${a} × ${b} = ?`,
       choices: buildNumericChoices(rng, ans, { step: b, minVal: 20 }),
       correctAnswer: String(ans),
-      hint: `Pecah menjadi (${tens} × ${b}) + (${ones} × ${b}) = ${tens * b} + ${ones * b}.`,
+      hint:
+        ones === 0
+          ? `Trik puluhan bulat: hitung ${a / 10} × ${b} dulu, lalu tambahkan angka 0 di belakangnya!`
+          : `Pecah menjadi (${tens} × ${b}) + (${ones} × ${b}) = ${tens * b} + ${ones * b}.`,
       speechText: `Berapa hasil ${a} dikali ${b}?`,
     };
   }
