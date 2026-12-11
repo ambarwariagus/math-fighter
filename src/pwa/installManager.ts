@@ -11,14 +11,23 @@ interface InstallWindowLike {
   removeEventListener(type: string, listener: (event: Event) => void): void;
   matchMedia?: (query: string) => { matches: boolean };
   navigator?: { standalone?: boolean };
+  document?: { referrer?: string };
 }
+
+const STANDALONE_QUERIES = [
+  '(display-mode: standalone)',
+  '(display-mode: fullscreen)',
+  '(display-mode: minimal-ui)',
+  '(display-mode: window-controls-overlay)',
+] as const;
 
 export function isRunningStandalone(win?: InstallWindowLike | null): boolean {
   const target = win ?? (typeof window !== 'undefined' ? (window as unknown as InstallWindowLike) : null);
   if (!target) return false;
   if (target.navigator?.standalone === true) return true;
+  if (target.document?.referrer?.startsWith('android-app://')) return true;
   try {
-    return Boolean(target.matchMedia?.('(display-mode: standalone)').matches);
+    return STANDALONE_QUERIES.some((q) => Boolean(target.matchMedia?.(q).matches));
   } catch {
     return false;
   }

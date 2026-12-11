@@ -101,6 +101,7 @@ export class MathFighterApp {
     this.installManager.subscribe((canInstall) => {
       const btn = this.overlayEl.querySelector<HTMLButtonElement>('#welcome-install-btn');
       if (btn) {
+        btn.hidden = !canInstall;
         btn.classList.toggle('hidden', !canInstall);
       }
     });
@@ -399,6 +400,7 @@ export class MathFighterApp {
             type="button"
             class="btn btn-sky btn-block btn-sm ${this.installManager.canInstall() ? '' : 'hidden'}"
             id="welcome-install-btn"
+            ${this.installManager.canInstall() ? '' : 'hidden'}
           >
             📲 Pasang Aplikasi
           </button>

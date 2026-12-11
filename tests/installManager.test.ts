@@ -46,6 +46,13 @@ describe('PWA Install Manager', () => {
         navigator: { standalone: true },
       })
     ).toBe(true);
+    expect(
+      isRunningStandalone({
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        document: { referrer: 'android-app://com.google.android.apps.nexuslauncher' },
+      })
+    ).toBe(true);
   });
 
   it('captures beforeinstallprompt, notifies subscribers, and clears after accepted install', async () => {

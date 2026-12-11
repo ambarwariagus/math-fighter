@@ -759,6 +759,11 @@ input[type='time'].text-input::-webkit-date-and-time-value {
   flex-shrink: 0;
 }
 
+.hidden,
+[hidden] {
+  display: none !important;
+}
+
 .btn-primary {
   background: linear-gradient(180deg, #22c55e, #16a34a);
   color: #ffffff;
