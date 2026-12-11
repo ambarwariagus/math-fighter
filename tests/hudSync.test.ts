@@ -35,12 +35,10 @@ function createMockHudRefs() {
     fuelBarEl: createMockElement(),
     fuelBtnEl: createMockElement(),
     fuelTrackEl: createMockElement(),
-    fuelWarnEl: createMockElement(),
     ammoTextEl: createMockElement(),
     ammoBarEl: createMockElement(),
     ammoBtnEl: createMockElement(),
     ammoTrackEl: createMockElement(),
-    ammoWarnEl: createMockElement(),
     shieldEl: createMockElement(),
     sectorProgressEl: createMockElement(),
     starPowerEl: createMockElement(),
@@ -100,8 +98,8 @@ describe('HUD ViewModel & Event-Driven Diff Sync', () => {
 
     const firstPass = sync.syncHud(snap, 'Aisyah');
     expect(firstPass).toBeGreaterThan(0);
-    expect(raw.fuelWarnEl.hidden).toBe(true);
-    expect(raw.ammoWarnEl.hidden).toBe(true);
+    expect(raw.fuelBtnEl.classList.contains('low')).toBe(false);
+    expect(raw.ammoBtnEl.classList.contains('low')).toBe(false);
 
     // Identical snapshot should perform zero DOM mutations
     expect(sync.syncHud(snap, 'Aisyah')).toBe(0);
@@ -113,7 +111,6 @@ describe('HUD ViewModel & Event-Driven Diff Sync', () => {
     // Dropping fuel below threshold toggles both class and non-color warning badge
     sync.syncHud(makeSnapshot({ score: 300, fuel: 15 }), 'Aisyah');
     expect(raw.fuelBtnEl.classList.contains('low')).toBe(true);
-    expect(raw.fuelWarnEl.hidden).toBe(false);
     expect(raw.fuelTrackEl.getAttribute('aria-valuenow')).toBe('15');
 
     // Timer diffing skips unchanged clock text

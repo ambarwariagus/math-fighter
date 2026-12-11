@@ -24,34 +24,34 @@ const PURPOSE_META: Record<
   { badge: string; badgeClass: string; title: string; successText: string }
 > = {
   preflight_fuel: {
-    badge: '🚀 Pra-Terbang 1/2 · Bahan Bakar',
+    badge: '',
     badgeClass: 'preflight',
-    title: 'Isi Tangki Bahan Bakar Awal',
-    successText: 'Tangki bahan bakar penuh! Lanjut isi amunisi!',
+    title: 'Isi Bahan Bakar',
+    successText: 'Benar! Bahan bakar penuh.',
   },
   preflight_ammo: {
-    badge: '🚀 Pra-Terbang 2/2 · Amunisi',
+    badge: '',
     badgeClass: 'preflight',
-    title: 'Isi Amunisi Roket Awal',
-    successText: 'Amunisi penuh! Siap lepas landas!',
+    title: 'Isi Amunisi',
+    successText: 'Benar! Siap lepas landas!',
   },
   refuel: {
     badge: '⛽ Stasiun Bahan Bakar',
     badgeClass: 'fuel',
     title: 'Jawab Soal untuk Isi Bahan Bakar Penuh!',
-    successText: 'Bahan bakar 100%! Lanjut terbang!',
+    successText: 'Benar! Bahan bakar 100%.',
   },
   rearm: {
     badge: '⚡ Stasiun Amunisi',
     badgeClass: 'ammo',
     title: 'Jawab Soal untuk Isi Amunisi Penuh!',
-    successText: 'Amunisi 100%! Ayo lanjut terbang!',
+    successText: 'Benar! Amunisi penuh.',
   },
   repair: {
     badge: '🛡️ Bengkel Perisai',
     badgeClass: 'shield',
     title: 'Perisai Pesawat Perlu Diperbaiki!',
-    successText: 'Perisai pulih 100%! Hati-hati ya!',
+    successText: 'Benar! Perisai pulih 100%.',
   },
 };
 
@@ -74,7 +74,7 @@ function renderPreflightStepper(purpose: QuizPurpose): string {
       <li class="stepper-line" aria-hidden="true"></li>
       <li class="stepper-item">
         <span class="stepper-dot" aria-hidden="true">🚀</span>
-        <span>Terbang!</span>
+        <span>Terbang</span>
       </li>
     </ol>
   `;
@@ -99,18 +99,29 @@ export function mountMathModal(container: HTMLElement, opts: QuizModalOptions): 
     opts.onCompleted();
   };
 
+  const isPreflight = opts.purpose === 'preflight_fuel' || opts.purpose === 'preflight_ammo';
   const isLongPrompt = opts.question.prompt.length > 34;
+  const isSentencePrompt =
+    !isLongPrompt && opts.question.prompt.length > 14 && /[a-zA-Z]/.test(opts.question.prompt);
+  const promptSizeClass = isLongPrompt ? 'long-text' : isSentencePrompt ? 'sentence-text' : '';
   const colsClass = opts.question.choices.length === 3 ? 'cols-3' : '';
 
   container.className = 'overlay-screen';
   container.innerHTML = `
     <div class="card card-scrollable" role="dialog" aria-modal="true" aria-labelledby="quiz-title">
       ${renderPreflightStepper(opts.purpose)}
-      <div class="quiz-header">
-        <span class="quiz-badge ${meta.badgeClass}">${meta.badge}</span>
-        <span class="quiz-level-tag">${getLevelPhaseLabel(opts.skillLevel)}</span>
-      </div>
-      <h2 id="quiz-title" class="quiz-subtitle">${meta.title}</h2>
+      ${
+        isPreflight
+          ? `<div class="quiz-header">
+              <h2 id="quiz-title" class="quiz-subtitle quiz-subtitle-inline">${meta.title}</h2>
+              <span class="quiz-level-tag">${getLevelPhaseLabel(opts.skillLevel)}</span>
+            </div>`
+          : `<div class="quiz-header quiz-header-stacked">
+              <span class="quiz-badge ${meta.badgeClass}">${meta.badge}</span>
+              <span class="quiz-level-tag">${getLevelPhaseLabel(opts.skillLevel)}</span>
+            </div>
+            <h2 id="quiz-title" class="quiz-subtitle">${meta.title}</h2>`
+      }
       ${
         opts.question.isSpacedReview
           ? '<div class="review-row"><span class="review-pill">🌟 Latihan Ulang Pintar</span></div>'
@@ -123,14 +134,14 @@ export function mountMathModal(container: HTMLElement, opts: QuizModalOptions): 
           : ''
       }
 
-      <div class="quiz-prompt-row">
-        <div class="quiz-prompt ${isLongPrompt ? 'long-text' : ''}">${opts.question.prompt}</div>
+      <div class="quiz-prompt-row ${opts.question.subPrompt ? 'has-subprompt' : ''}">
+        <div class="quiz-prompt ${promptSizeClass}">${opts.question.prompt}</div>
         <button type="button" class="speak-btn" id="quiz-speak-btn" title="Bacakan soal" aria-label="Bacakan soal">🔊</button>
       </div>
       ${
         opts.question.subPrompt
           ? `<p class="quiz-subprompt">${opts.question.subPrompt}</p>`
-          : '<div class="quiz-spacer" aria-hidden="true"></div>'
+          : ''
       }
 
       <div class="choices-grid ${colsClass}" id="quiz-choices" role="group" aria-label="Pilihan jawaban">
@@ -155,7 +166,7 @@ export function mountMathModal(container: HTMLElement, opts: QuizModalOptions): 
               <button type="button" class="btn btn-outline btn-block" id="quiz-land-btn">
                 ${
                   opts.purpose.startsWith('preflight')
-                    ? '← Kembali ke Hanggar'
+                    ? '🏠 Kembali ke Hanggar'
                     : '🛬 Mendarat & Simpan Skor'
                 }
               </button>
@@ -234,11 +245,11 @@ export function mountMathModal(container: HTMLElement, opts: QuizModalOptions): 
       const nextEnabled = choiceButtons.find((b) => !b.disabled);
       nextEnabled?.focus({ preventScroll: true });
       // Automatically read hint aloud when voice assistance is enabled (e.g. TK early readers)
-      opts.sound.speakQuestion(`Hampir tepat! Coba lagi ya. ${opts.question.hint}`, false);
+      opts.sound.speakQuestion(`Coba lagi ya. ${opts.question.hint}`, false);
       if (feedbackSlot) {
         feedbackSlot.innerHTML = `
           <div class="quiz-feedback hint">
-            <div>💡 Hampir tepat! Coba lagi ya. <strong>Petunjuk:</strong> ${opts.question.hint}</div>
+            <div><strong>💡 Coba lagi!</strong> ${opts.question.hint}</div>
             <button type="button" class="hint-speak-btn" id="quiz-hint-speak-btn" title="Bacakan petunjuk" aria-label="Bacakan petunjuk">🔊</button>
           </div>
         `;

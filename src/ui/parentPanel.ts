@@ -1,6 +1,5 @@
 import { getPilotRankProgress } from '../game/starRewards';
 import {
-  applyGradePresetBounds,
   getAccuracyPercentage,
   getLevelPhaseLabel,
   setDifficultyBounds,
@@ -307,32 +306,64 @@ function renderTabBody(
   if (tab === 'report') {
     const overallAcc = getAccuracyPercentage(profile.adaptiveState);
     const rank = getPilotRankProgress(profile.totalStars, profile.highestSector);
-    const remainingText = evalState ? formatTimeClock(evalState.remainingSeconds) : '00:00';
     const todayUsage = ensureTodayUsage(profile.dailyUsage);
-    const usedMins = Math.round(todayUsage.usedSeconds / 60);
+    const limitSec = evalState
+      ? evalState.totalAllowedSeconds
+      : Math.max(60, profile.screenTimeConfig.dailyLimitMinutes * 60) + todayUsage.bonusSeconds;
+    const remainingSec = evalState
+      ? evalState.remainingSeconds
+      : Math.max(0, Math.round(limitSec - todayUsage.usedSeconds));
+    const usedSec = Math.max(0, limitSec - remainingSec);
+    const usedText = formatTimeClock(usedSec);
+    const remainingText = formatTimeClock(remainingSec);
+    const usagePct = Math.min(100, Math.round((usedSec / Math.max(1, limitSec)) * 100));
+    const todayAcc =
+      todayUsage.solvedToday > 0
+        ? Math.round((todayUsage.correctToday / todayUsage.solvedToday) * 100)
+        : 0;
 
     const topicRows = ALL_MATH_TOPICS.map((topic) => {
       const stat = profile.adaptiveState.topicStats[topic] ?? { attempts: 0, correct: 0 };
       if (stat.attempts === 0) return '';
       const pct = Math.round((stat.correct / stat.attempts) * 100);
+      const tone = pct >= 80 ? 'strong' : pct >= 55 ? 'mid' : 'needs-work';
       return `
         <div class="topic-row">
           <div class="topic-row-head">
             <span>${TOPIC_LABELS_ID[topic]}</span>
-            <span>${stat.correct}/${stat.attempts} (${pct}%)</span>
+            <span class="topic-score">${stat.correct}/${stat.attempts} · ${pct}%</span>
           </div>
           <div class="topic-bar" role="progressbar" aria-label="${TOPIC_LABELS_ID[topic]}" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
-            <div class="topic-bar-fill" style="width:${pct}%"></div>
+            <div class="topic-bar-fill ${tone}" style="width:${pct}%"></div>
           </div>
         </div>
       `;
     }).join('');
 
     return `
-      <div class="guideline-box">
-        <h4>Tingkat Kemampuan & Pangkat Pilot</h4>
-        <strong class="guideline-headline">${getLevelPhaseLabel(profile.adaptiveState.skillLevel)} · ${rank.current.icon} ${rank.current.title} (⭐ ${profile.totalStars.toLocaleString('id-ID')})</strong>
-        <p>Rentang aktif: Level ${profile.adaptiveState.minLevel} – ${profile.adaptiveState.maxLevel} · Sisa waktu hari ini: <strong>${remainingText}</strong> (terpakai ${usedMins} menit)</p>
+      <div class="report-hero">
+        <div class="report-hero-top">
+          <span class="report-level-title">${getLevelPhaseLabel(profile.adaptiveState.skillLevel)}</span>
+          <span class="report-level-chip">Lv ${profile.adaptiveState.minLevel}–${profile.adaptiveState.maxLevel}</span>
+        </div>
+        <div class="report-hero-rank">
+          <span>${rank.current.icon} ${rank.current.title}</span>
+          <span class="report-star-badge">⭐ ${profile.totalStars.toLocaleString('id-ID')}</span>
+        </div>
+      </div>
+
+      <div class="report-today-card">
+        <div class="report-today-head">
+          <span>⏱️ Waktu Terbang Hari Ini</span>
+          <span class="report-today-nums">Terpakai <strong>${usedText}</strong> · Sisa <strong>${remainingText}</strong></span>
+        </div>
+        <div class="topic-bar report-usage-bar" role="progressbar" aria-label="Penggunaan waktu bermain hari ini" aria-valuenow="${usagePct}" aria-valuemin="0" aria-valuemax="100">
+          <div class="topic-bar-fill ${usagePct >= 85 ? 'needs-work' : ''}" style="width:${usagePct}%"></div>
+        </div>
+        <div class="report-today-foot">
+          <span>Hari ini: <strong>${todayUsage.solvedToday} soal</strong>${todayUsage.solvedToday > 0 ? ` (${todayAcc}% benar)` : ''}</span>
+          <span>${todayUsage.sessionsToday} sesi</span>
+        </div>
       </div>
 
       <div class="stat-grid">
@@ -342,19 +373,21 @@ function renderTabBody(
         </div>
         <div class="stat-box">
           <strong>${overallAcc}%</strong>
-          <span>Akurasi Total</span>
+          <span>Akurasi</span>
         </div>
         <div class="stat-box">
-          <strong>Sektor ${profile.highestSector}</strong>
+          <strong>S${profile.highestSector}</strong>
           <span>Rekor Misi</span>
         </div>
       </div>
 
       <h3 class="section-subheading">Penguasaan per Materi</h3>
-      ${
-        topicRows ||
-        '<p class="muted-note">Belum ada soal yang diselesaikan. Mulai terbang untuk melihat analisis penguasaan topik anak.</p>'
-      }
+      <div class="topic-list-card">
+        ${
+          topicRows ||
+          '<p class="muted-note">Belum ada soal yang diselesaikan. Mulai terbang untuk melihat analisis penguasaan topik anak.</p>'
+        }
+      </div>
     `;
   }
 
@@ -364,102 +397,108 @@ function renderTabBody(
   const bedtimeEndVal = formatHourMinute(cfg.bedtimeEndHour, cfg.bedtimeEndMinute);
 
   return `
-    <form id="parent-settings-form">
-      <div class="form-group">
-        <label class="form-label" for="cfg-daily-limit">Batas Waktu Harian (menit)</label>
-        <input id="cfg-daily-limit" class="text-input" type="number" min="5" max="120" value="${cfg.dailyLimitMinutes}" />
-      </div>
-
-      <div class="form-group">
-        <label class="form-label" for="cfg-eye-break">Interval Jeda Mata 20-20-20 (menit)</label>
-        <input id="cfg-eye-break" class="text-input" type="number" min="5" max="40" value="${cfg.eyeBreakIntervalMinutes}" />
-      </div>
-
-      <div class="form-group">
-        <label class="checkbox-row" for="cfg-bedtime-enabled">
-          <input id="cfg-bedtime-enabled" type="checkbox" ${cfg.bedtimeEnabled ? 'checked' : ''} />
-          <span>Aktifkan Kunci Jam Malam (Bedtime Guard)</span>
-        </label>
-        <div class="field-grid-2 field-subgrid">
-          <div>
-            <label class="sub-field-label" for="cfg-bed-start">Mulai Tidur</label>
-            <input id="cfg-bed-start" class="text-input" type="time" value="${bedtimeStartVal}" />
-          </div>
-          <div>
-            <label class="sub-field-label" for="cfg-bed-end">Bangun Pagi</label>
-            <input id="cfg-bed-end" class="text-input" type="time" value="${bedtimeEndVal}" />
-          </div>
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label class="form-label" for="cfg-grade-preset">Jenjang Belajar Anak</label>
-        <select id="cfg-grade-preset" class="select-input">
-          ${(Object.keys(GRADE_PRESETS) as GradePreset[])
-            .map((key) => {
-              const g = GRADE_PRESETS[key];
-              return `<option value="${key}" ${profile.gradePreset === key ? 'selected' : ''}>${g.label} (Lv ${g.recommendedMin}–${g.recommendedMax})</option>`;
-            })
-            .join('')}
-        </select>
-        <span class="muted-note field-helper">Mengubah jenjang otomatis menyesuaikan rentang level & materi soal.</span>
-      </div>
-
-      <div class="form-group">
-        <div class="form-label">Rentang Kesulitan Soal Aktif (TK: 1–2 · SD 1–2: 3–5 · SD 3–4: 6–8 · SD 5–6: 9–12)</div>
+    <form id="parent-settings-form" class="settings-stack">
+      <section class="settings-card">
+        <h3 class="settings-card-title">⏱️ Waktu Bermain & Jam Malam</h3>
         <div class="field-grid-2">
           <div>
-            <label class="sub-field-label" for="cfg-min-lvl">Level Min</label>
+            <label class="sub-field-label" for="cfg-daily-limit">Batas Harian (mnt)</label>
+            <input id="cfg-daily-limit" class="text-input" type="number" min="5" max="120" value="${cfg.dailyLimitMinutes}" />
+          </div>
+          <div>
+            <label class="sub-field-label" for="cfg-eye-break">Jeda Mata (mnt)</label>
+            <input id="cfg-eye-break" class="text-input" type="number" min="5" max="40" value="${cfg.eyeBreakIntervalMinutes}" />
+          </div>
+        </div>
+
+        <div class="settings-subblock">
+          <label class="checkbox-row" for="cfg-bedtime-enabled">
+            <input id="cfg-bedtime-enabled" type="checkbox" ${cfg.bedtimeEnabled ? 'checked' : ''} />
+            <span>Kunci Jam Malam</span>
+          </label>
+          <div class="field-grid-2 field-subgrid">
+            <div>
+              <label class="sub-field-label" for="cfg-bed-start">Mulai Tidur</label>
+              <input id="cfg-bed-start" class="text-input" type="time" value="${bedtimeStartVal}" />
+            </div>
+            <div>
+              <label class="sub-field-label" for="cfg-bed-end">Bangun Pagi</label>
+              <input id="cfg-bed-end" class="text-input" type="time" value="${bedtimeEndVal}" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="settings-card">
+        <h3 class="settings-card-title">📚 Jenjang & Level Soal</h3>
+        <div class="settings-field">
+          <label class="sub-field-label" for="cfg-grade-preset">Jenjang Belajar</label>
+          <select id="cfg-grade-preset" class="select-input">
+            ${(Object.keys(GRADE_PRESETS) as GradePreset[])
+              .map((key) => {
+                const g = GRADE_PRESETS[key];
+                return `<option value="${key}" ${profile.gradePreset === key ? 'selected' : ''}>${g.label} (Lv ${g.recommendedMin}–${g.recommendedMax})</option>`;
+              })
+              .join('')}
+          </select>
+        </div>
+
+        <div class="field-grid-2 settings-subblock">
+          <div>
+            <label class="sub-field-label" for="cfg-min-lvl">Level Min (1–12)</label>
             <input id="cfg-min-lvl" class="text-input" type="number" min="1" max="12" value="${profile.adaptiveState.minLevel}" />
           </div>
           <div>
-            <label class="sub-field-label" for="cfg-max-lvl">Level Maks</label>
+            <label class="sub-field-label" for="cfg-max-lvl">Level Maks (1–12)</label>
             <input id="cfg-max-lvl" class="text-input" type="number" min="1" max="12" value="${profile.adaptiveState.maxLevel}" />
           </div>
         </div>
-      </div>
 
-      <div class="form-group">
-        <label class="checkbox-row" for="cfg-voice-read">
-          <input id="cfg-voice-read" type="checkbox" ${profile.voiceReadEnabled ? 'checked' : ''} />
-          <span>Bacakan Soal Otomatis (Suara Bahasa Indonesia — cocok untuk TK)</span>
-        </label>
-      </div>
+        <div class="settings-subblock">
+          <label class="checkbox-row" for="cfg-voice-read">
+            <input id="cfg-voice-read" type="checkbox" ${profile.voiceReadEnabled ? 'checked' : ''} />
+            <span>Bacakan soal otomatis (Suara Indonesia)</span>
+          </label>
+        </div>
+      </section>
 
       <button type="submit" class="btn btn-primary btn-block">💾 Simpan Pengaturan</button>
     </form>
 
-    <hr class="section-divider" />
+    <div class="settings-stack settings-secondary">
+      <section class="settings-card">
+        <h3 class="settings-card-title">⚡ Tambah Waktu Hari Ini</h3>
+        <div class="inline-row">
+          <button type="button" class="btn btn-amber" id="bonus-10-btn">+10 Menit</button>
+          <button type="button" class="btn btn-sky" id="bonus-15-btn">+15 Menit</button>
+        </div>
+      </section>
 
-    <div class="form-group">
-      <div class="form-label">Tambahan Waktu Khusus Hari Ini</div>
-      <div class="inline-row">
-        <button type="button" class="btn btn-amber" id="bonus-10-btn">+10 Menit</button>
-        <button type="button" class="btn btn-sky" id="bonus-15-btn">+15 Menit</button>
-      </div>
-    </div>
+      <section class="settings-card">
+        <div class="settings-card-head">
+          <h3 class="settings-card-title">🔒 PIN Orang Tua</h3>
+          <span class="settings-status-chip ${parentPinHash ? 'active' : ''}">${parentPinHash ? 'Aktif' : 'Belum diatur'}</span>
+        </div>
+        <div class="inline-row">
+          <input id="cfg-pin-input" class="text-input" type="password" inputmode="numeric" maxlength="4" placeholder="4 digit PIN baru" aria-label="PIN Orang Tua 4 digit" />
+          <button type="button" class="btn btn-outline pin-save-btn" id="save-pin-btn">Simpan PIN</button>
+        </div>
+      </section>
 
-    <div class="form-group">
-      <label class="form-label" for="cfg-pin-input">PIN Orang Tua 4 Digit (${parentPinHash ? 'Sudah Aktif' : 'Belum Diatur — pakai soal dewasa'})</label>
-      <div class="inline-row">
-        <input id="cfg-pin-input" class="text-input" type="password" inputmode="numeric" maxlength="4" placeholder="4 digit angka baru" />
-        <button type="button" class="btn btn-outline pin-save-btn" id="save-pin-btn">Simpan PIN</button>
-      </div>
-    </div>
-
-    <div class="danger-zone">
-      <div class="form-label danger-title">Kelola Profil Pilot</div>
-      <p class="muted-note danger-copy">
-        Penghapusan profil hanya bisa dilakukan dari Panel Orang Tua agar anak tidak sengaja menghapus progres belajar.
-      </p>
-      ${
-        confirmingDelete
-          ? `<div class="inline-row">
-              <button type="button" class="btn btn-outline" id="cancel-delete-profile-btn">Batal</button>
-              <button type="button" class="btn btn-danger-soft" id="confirm-delete-profile-btn">Ya, Hapus ${escapeHtml(profile.name)}</button>
-            </div>`
-          : `<button type="button" class="btn btn-danger-soft btn-block" id="request-delete-profile-btn">🗑️ Hapus Profil ${escapeHtml(profile.name)}</button>`
-      }
+      <section class="danger-zone">
+        <div class="form-label danger-title">Kelola Profil Pilot</div>
+        <p class="muted-note danger-copy">
+          Menghapus profil akan menghapus seluruh progres belajar pilot ini.
+        </p>
+        ${
+          confirmingDelete
+            ? `<div class="inline-row">
+                <button type="button" class="btn btn-outline" id="cancel-delete-profile-btn">Batal</button>
+                <button type="button" class="btn btn-danger-soft" id="confirm-delete-profile-btn">Ya, Hapus ${escapeHtml(profile.name)}</button>
+              </div>`
+            : `<button type="button" class="btn btn-danger-soft btn-block" id="request-delete-profile-btn">🗑️ Hapus Profil ${escapeHtml(profile.name)}</button>`
+        }
+      </section>
     </div>
   `;
 }
@@ -482,6 +521,17 @@ function bindSettingsHandlers(
   onToggleConfirmDelete: () => void,
   onConfirmedDelete: () => void
 ): void {
+  const gradeSelect = container.querySelector<HTMLSelectElement>('#cfg-grade-preset');
+  const minLvlInput = container.querySelector<HTMLInputElement>('#cfg-min-lvl');
+  const maxLvlInput = container.querySelector<HTMLInputElement>('#cfg-max-lvl');
+  gradeSelect?.addEventListener('change', () => {
+    const selected = gradeSelect.value as GradePreset;
+    const preset = GRADE_PRESETS[selected];
+    if (!preset) return;
+    if (minLvlInput) minLvlInput.value = String(preset.recommendedMin);
+    if (maxLvlInput) maxLvlInput.value = String(preset.recommendedMax);
+  });
+
   const form = container.querySelector<HTMLFormElement>('#parent-settings-form');
   form?.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -520,10 +570,7 @@ function bindSettingsHandlers(
       container.querySelector<HTMLInputElement>('#cfg-voice-read')?.checked
     );
 
-    const gradeChanged = selectedGrade !== profile.gradePreset;
-    const nextAdaptive = gradeChanged
-      ? applyGradePresetBounds(profile.adaptiveState, selectedGrade)
-      : setDifficultyBounds(profile.adaptiveState, minLvl, maxLvl);
+    const nextAdaptive = setDifficultyBounds(profile.adaptiveState, minLvl, maxLvl);
 
     const updated: PlayerProfile = {
       ...profile,

@@ -1,5 +1,12 @@
 import { SoundSynth } from '../audio/soundSynth';
-import { MAX_AMMO, INITIAL_AMMO_REWARD, INITIAL_FUEL_REWARD, REARM_REWARD, REFUEL_REWARD } from '../game/constants';
+import {
+  INITIAL_AMMO_REWARD,
+  INITIAL_FUEL_REWARD,
+  MAX_AMMO,
+  REARM_REWARD,
+  REFUEL_REWARD,
+  VIRTUAL_HEIGHT,
+} from '../game/constants';
 import { MathFighterEngine } from '../game/engine';
 import {
   getPilotRankProgress,
@@ -9,6 +16,7 @@ import {
 import type { HudSnapshot, ResourceShortageKind } from '../game/types';
 import { getLevelPhaseLabel, nextAdaptiveQuestion, recordAnswer } from '../math/adaptiveEngine';
 import { GRADE_PRESETS, type GradePreset } from '../math/types';
+import { PwaInstallManager } from '../pwa/installManager';
 import {
   createPlayerProfile,
   getActiveProfile,
@@ -56,6 +64,7 @@ export class MathFighterApp {
   private root: HTMLElement;
   private store: AppStorageData;
   private sound = new SoundSynth();
+  private installManager = new PwaInstallManager();
   private engine!: MathFighterEngine;
 
   private shellEl!: HTMLElement;
@@ -89,6 +98,12 @@ export class MathFighterApp {
     this.buildShellDom();
     this.initEngine();
     this.bindGlobalListeners();
+    this.installManager.subscribe((canInstall) => {
+      const btn = this.overlayEl.querySelector<HTMLButtonElement>('#welcome-install-btn');
+      if (btn) {
+        btn.classList.toggle('hidden', !canInstall);
+      }
+    });
     this.renderWelcome();
   }
 
@@ -118,7 +133,6 @@ export class MathFighterApp {
                   <span class="resource-name">
                     <span aria-hidden="true">⛽</span>
                     <span class="resource-title">Bahan Bakar</span>
-                    <span class="resource-warn-tag" id="hud-fuel-warn" hidden>⚠️ Isi!</span>
                   </span>
                   <span class="resource-value" id="hud-fuel-text">0%</span>
                 </div>
@@ -132,7 +146,6 @@ export class MathFighterApp {
                   <span class="resource-name">
                     <span aria-hidden="true">⚡</span>
                     <span class="resource-title">Amunisi</span>
-                    <span class="resource-warn-tag" id="hud-ammo-warn" hidden>⚠️ Isi!</span>
                   </span>
                   <span class="resource-value" id="hud-ammo-text">0</span>
                 </div>
@@ -188,12 +201,10 @@ export class MathFighterApp {
       fuelBarEl: this.root.querySelector('#hud-fuel-bar')!,
       fuelBtnEl: this.hudFuelBtnEl,
       fuelTrackEl: this.root.querySelector('#hud-fuel-track')!,
-      fuelWarnEl: this.root.querySelector('#hud-fuel-warn')!,
       ammoTextEl: this.root.querySelector('#hud-ammo-text')!,
       ammoBarEl: this.root.querySelector('#hud-ammo-bar')!,
       ammoBtnEl: this.hudAmmoBtnEl,
       ammoTrackEl: this.root.querySelector('#hud-ammo-track')!,
-      ammoWarnEl: this.root.querySelector('#hud-ammo-warn')!,
       shieldEl: this.root.querySelector('#hud-shield')!,
       sectorProgressEl: this.root.querySelector('#hud-sector-progress')!,
       starPowerEl: this.root.querySelector('#hud-star-power')!,
@@ -277,8 +288,16 @@ export class MathFighterApp {
   }
 
   private bindGlobalListeners(): void {
-    window.addEventListener('resize', () => this.engine.handleResize());
+    window.addEventListener('resize', () => {
+      this.engine.handleResize();
+      this.syncHudSafeTop();
+    });
     window.addEventListener('blur', () => this.resetFirePad());
+    window.addEventListener('pagehide', () => {
+      if (this.currentView === 'playing' || this.currentView === 'quiz') {
+        this.saveCurrentRunHighs();
+      }
+    });
 
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState !== 'visible') {
@@ -376,12 +395,23 @@ export class MathFighterApp {
         }
 
         <div class="welcome-parent-wrap">
+          <button
+            type="button"
+            class="btn btn-sky btn-block btn-sm ${this.installManager.canInstall() ? '' : 'hidden'}"
+            id="welcome-install-btn"
+          >
+            📲 Pasang Aplikasi
+          </button>
           <button type="button" class="btn btn-outline btn-block btn-sm" id="welcome-parent-btn">
             👨‍👩‍👧 Panel Orang Tua
           </button>
         </div>
       </div>
     `;
+
+    this.overlayEl.querySelector('#welcome-install-btn')?.addEventListener('click', () => {
+      void this.installManager.promptInstall();
+    });
 
     this.overlayEl.querySelector('#welcome-parent-btn')?.addEventListener('click', () => {
       this.openParentGate('welcome');
@@ -425,7 +455,8 @@ export class MathFighterApp {
                       <span class="profile-name-text">${escapeHtml(p.name)}</span>
                       <span class="profile-grade-tag">${GRADE_PRESETS[p.gradePreset].shortLabel}</span>
                     </div>
-                    <div class="profile-sub">${pRank.current.icon} ${pRank.current.title} · ⭐ ${p.totalStars.toLocaleString('id-ID')} · S${p.highestSector}</div>
+                    <div class="profile-sub">${pRank.current.icon} ${pRank.current.title}</div>
+                    <div class="profile-meta">⭐ ${p.totalStars.toLocaleString('id-ID')} · Sektor ${p.highestSector}</div>
                   </div>
                   ${isSelected ? '<span class="profile-check" aria-hidden="true">✓</span>' : ''}
                 </button>
@@ -528,7 +559,7 @@ export class MathFighterApp {
           <h2 class="create-heading">Pilot Baru</h2>
           ${
             hasExisting
-              ? `<button type="button" class="btn btn-outline btn-sm" id="cancel-create-btn">← Kembali</button>`
+              ? `<button type="button" class="btn btn-outline btn-sm" id="cancel-create-btn"><svg class="btn-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M12.5 5L7.5 10L12.5 15" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Kembali</span></button>`
               : ''
           }
         </div>
@@ -643,6 +674,8 @@ export class MathFighterApp {
     this.creditedRunScore = 0;
     this.hudSync.reset();
     this.hudLayerEl.classList.remove('hidden');
+    this.syncHudSafeTop();
+    window.requestAnimationFrame(() => this.syncHudSafeTop());
     this.engine.resetForNewMission({
       gradePreset: withSession.gradePreset,
       colorKey: withSession.avatarColor,
@@ -707,6 +740,7 @@ export class MathFighterApp {
           this.engine.repairShield();
         }
         this.currentView = 'playing';
+        this.engine.grantSafeResume();
         this.engine.resume();
       },
       onLandSafely: () => {
@@ -720,6 +754,7 @@ export class MathFighterApp {
 
   private handleResourceShortage(kind: ResourceShortageKind): void {
     if (this.currentView !== 'playing') return;
+    this.saveCurrentRunHighs();
     if (kind === 'fuel') {
       this.openQuizModal('refuel');
     } else if (kind === 'ammo') {
@@ -793,6 +828,17 @@ export class MathFighterApp {
   private updateTimeBadge(profile: PlayerProfile): void {
     const evaluation = evaluateScreenTime(profile.dailyUsage, profile.screenTimeConfig);
     this.hudSync.syncTime(formatTimeClock(evaluation.remainingSeconds), evaluation.status === 'WIND_DOWN');
+  }
+
+  private syncHudSafeTop(): void {
+    const hudTopEl = this.hudLayerEl.querySelector<HTMLElement>('.hud-top');
+    if (!hudTopEl || this.hudLayerEl.classList.contains('hidden')) return;
+    const canvasRect = this.canvasEl.getBoundingClientRect();
+    const hudRect = hudTopEl.getBoundingClientRect();
+    if (canvasRect.height <= 0 || hudRect.height <= 0) return;
+    const hudBottomVirtual =
+      ((hudRect.bottom - canvasRect.top) / canvasRect.height) * VIRTUAL_HEIGHT;
+    this.engine.setHudSafeTopY(hudBottomVirtual);
   }
 
   private updateHudDom(hud: HudSnapshot): void {
@@ -877,6 +923,7 @@ export class MathFighterApp {
           return;
         }
         this.currentView = 'playing';
+        this.engine.grantSafeResume();
         this.engine.resume();
       }
     );

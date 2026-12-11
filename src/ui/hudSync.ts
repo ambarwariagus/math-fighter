@@ -69,12 +69,10 @@ export interface HudDomRefs {
   fuelBarEl: HTMLElement;
   fuelBtnEl: HTMLButtonElement;
   fuelTrackEl: HTMLElement;
-  fuelWarnEl: HTMLElement;
   ammoTextEl: HTMLElement;
   ammoBarEl: HTMLElement;
   ammoBtnEl: HTMLButtonElement;
   ammoTrackEl: HTMLElement;
-  ammoWarnEl: HTMLElement;
   shieldEl: HTMLElement;
   sectorProgressEl: HTMLElement;
   starPowerEl: HTMLElement;
@@ -131,7 +129,6 @@ export class HudDomSync {
     }
     if (!prev || prev.fuelLow !== next.fuelLow) {
       this.refs.fuelBtnEl.classList.toggle('low', next.fuelLow);
-      this.refs.fuelWarnEl.hidden = !next.fuelLow;
       mutations += 1;
     }
 
@@ -147,7 +144,6 @@ export class HudDomSync {
     }
     if (!prev || prev.ammoLow !== next.ammoLow) {
       this.refs.ammoBtnEl.classList.toggle('low', next.ammoLow);
-      this.refs.ammoWarnEl.hidden = !next.ammoLow;
       mutations += 1;
     }
 
