@@ -5,7 +5,7 @@
 [![Deploy to GitHub Pages](https://github.com/ambarwariagus/math-fighter/actions/workflows/deploy.yml/badge.svg)](https://github.com/ambarwariagus/math-fighter/actions/workflows/deploy.yml)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)
-![Vitest](https://img.shields.io/badge/Vitest-36%20Tests-6E9F18?logo=vitest&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-39%20Tests-6E9F18?logo=vitest&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/License-MIT-22C55E)
 
 🚀 **Mainkan Langsung:** [https://ambarwariagus.github.io/math-fighter/](https://ambarwariagus.github.io/math-fighter/)
@@ -25,7 +25,7 @@ Berjalan **100% di browser** (*zero runtime dependencies*, tanpa server, tanpa i
 - **Petunjuk *Mental Math* Non-Spoiler:** Strategi kontekstual sesuai pola angka (*Make 10*, *Bridge Through 10*, *Place Value Split*, *Shopkeeper*, *Angka Cantik*, sifat distributif, dan *benchmark percentages*) disertai visual konkret SVG serta pembacaan suara Bahasa Indonesia.
 - **Misi Tak Terbatas, Evolusi Musuh, & Progresi Hanggar:** 5 siklus langit siang→malam, Mini-Boss & UFO dengan tembakan ber-tanda peringatan (*telegraphed*), Drone *Seeker*, Asteroid *Splitter*, **Star Power** (Laser Kembar), **Magnet Bintang**, **7 Pangkat Pilot**, dan **7 Pesawat** yang dapat dibuka.
 - **Kesehatan Layar & Panel Orang Tua:** Batas waktu harian per kelompok usia (reset otomatis setiap ganti hari), pengingat **Jeda Mata 20-20-20** 3 langkah dengan panduan audio otomatis untuk semua jenjang, **Kunci Jam Malam**, serta **Panel Orang Tua** ber-PIN/verifikasi dengan laporan penguasaan per materi.
-- **Aksesibel & Responsif Lintas Perangkat:** Mendukung kontrol sentuh *multi-touch* (HP & iPad), keyboard penuh (`WASD`/Panah, `Spasi`, `1–4`, `Tab`, `Esc`), *focus trap* modal, dan *safe-area* layar ber-notch.
+- **Aksesibel, Responsif, & Siap Install (PWA Offline):** Mendukung instalasi langsung dari browser HP Android (**"📲 Pasang Aplikasi"**) dan **iPad/iPhone Safari** (*Tambah ke Layar Utama*) dengan mode layar penuh *standalone* dan dukungan main offline, plus kontrol sentuh *multi-touch* dan keyboard penuh (`WASD`/Panah, `Spasi`, `1–4`, `Tab`, `Esc`).
 
 ---
 
@@ -52,6 +52,15 @@ Seluruh penjelasan mendalam tersedia di folder [`docs/`](./docs/README.md):
 | [Gameplay & Progresi](./docs/gameplay-and-progression.md) | Mekanika bahan bakar/amunisi, sektor & Mini-Boss, Star Power, 7 Pangkat Pilot, & 7 Pesawat Hanggar |
 | [Kesehatan Layar & Orang Tua](./docs/wellbeing-and-parents.md) | Pedoman WHO/IDAI/AAP, Jeda Mata 20-20-20, reset kuota harian, Panel Orang Tua, & privasi anak |
 | [Arsitektur & Pengujian](./docs/architecture.md) | Struktur kode, diagram arsitektur, keputusan desain UI/UX & aksesibilitas, unit test, & CI/CD |
+
+---
+
+## 📲 Pasang di HP Android & iPad (PWA Offline)
+
+Math Fighter mendukung **Progressive Web App (PWA)** sehingga dapat dipasang langsung dari browser tanpa Play Store/App Store dan tetap berjalan **offline**:
+
+- **Android (Google Chrome / Edge):** Buka [https://ambarwariagus.github.io/math-fighter/](https://ambarwariagus.github.io/math-fighter/) → ketuk tombol **`📲 Pasang Aplikasi`** di halaman utama (atau menu `⋮` → **Tambahkan ke layar utama** → **Instal**).
+- **iPad / iPhone (Safari):** Buka tautan di Safari → ketuk tombol **Bagikan** (`↑`) → pilih **Tambahkan ke Layar Utama** (*Add to Home Screen*).
 
 ---
 
