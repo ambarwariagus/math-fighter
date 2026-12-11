@@ -1,6 +1,7 @@
 import type { SoundSynth } from '../audio/soundSynth';
 import { getLevelPhaseLabel } from '../math/adaptiveEngine';
 import type { MathQuestion } from '../math/types';
+import { activateDialogFocus } from './dialogFocus';
 import { renderVisualAidSvg } from './visualAidSvg';
 
 export type QuizPurpose = 'preflight_fuel' | 'preflight_ammo' | 'refuel' | 'rearm' | 'repair';
@@ -15,6 +16,9 @@ export interface QuizModalOptions {
   onLandSafely?: () => void;
 }
 
+const SUCCESS_AUTO_CLOSE_MS = 1600;
+const SUCCESS_SKIP_GRACE_MS = 280;
+
 const PURPOSE_META: Record<
   QuizPurpose,
   { badge: string; badgeClass: string; title: string; successText: string }
@@ -23,40 +27,77 @@ const PURPOSE_META: Record<
     badge: '🚀 Pra-Terbang 1/2 · Bahan Bakar',
     badgeClass: 'preflight',
     title: 'Isi Tangki Bahan Bakar Awal',
-    successText: 'Mantap! Tangki bahan bakar penuh! Sekarang isi amunisi ya!',
+    successText: 'Tangki bahan bakar penuh! Lanjut isi amunisi!',
   },
   preflight_ammo: {
     badge: '🚀 Pra-Terbang 2/2 · Amunisi',
     badgeClass: 'preflight',
     title: 'Isi Amunisi Roket Awal',
-    successText: 'Siap meluncur! Mesin menyala, selamat terbang!',
+    successText: 'Amunisi penuh! Siap lepas landas!',
   },
   refuel: {
     badge: '⛽ Stasiun Bahan Bakar',
     badgeClass: 'fuel',
-    title: 'Bahan Bakar Habis — Jawab untuk Isi Penuh!',
-    successText: 'Keren! Bahan bakar terisi 100%, lanjut terbang!',
+    title: 'Jawab Soal untuk Isi Bahan Bakar Penuh!',
+    successText: 'Bahan bakar 100%! Lanjut terbang!',
   },
   rearm: {
     badge: '⚡ Stasiun Amunisi',
     badgeClass: 'ammo',
-    title: 'Amunisi Habis — Jawab untuk Isi Penuh!',
-    successText: 'Hebat! Amunisi roket penuh 100%, ayo lanjut!',
+    title: 'Jawab Soal untuk Isi Amunisi Penuh!',
+    successText: 'Amunisi 100%! Ayo lanjut terbang!',
   },
   repair: {
     badge: '🛡️ Bengkel Perisai',
     badgeClass: 'shield',
     title: 'Perisai Pesawat Perlu Diperbaiki!',
-    successText: 'Perisai kembali pulih 100%! Hati-hati ya!',
+    successText: 'Perisai pulih 100%! Hati-hati ya!',
   },
 };
+
+function renderPreflightStepper(purpose: QuizPurpose): string {
+  if (purpose !== 'preflight_fuel' && purpose !== 'preflight_ammo') {
+    return '';
+  }
+  const step1Done = purpose === 'preflight_ammo';
+  return `
+    <ol class="preflight-stepper" aria-label="Tahap persiapan terbang">
+      <li class="stepper-item ${step1Done ? 'done' : 'current'}" aria-current="${step1Done ? 'false' : 'step'}">
+        <span class="stepper-dot" aria-hidden="true">${step1Done ? '✓' : '1'}</span>
+        <span>Bahan Bakar</span>
+      </li>
+      <li class="stepper-line ${step1Done ? 'done' : ''}" aria-hidden="true"></li>
+      <li class="stepper-item ${step1Done ? 'current' : ''}" aria-current="${step1Done ? 'step' : 'false'}">
+        <span class="stepper-dot" aria-hidden="true">2</span>
+        <span>Amunisi</span>
+      </li>
+      <li class="stepper-line" aria-hidden="true"></li>
+      <li class="stepper-item">
+        <span class="stepper-dot" aria-hidden="true">🚀</span>
+        <span>Terbang!</span>
+      </li>
+    </ol>
+  `;
+}
 
 export function mountMathModal(container: HTMLElement, opts: QuizModalOptions): () => void {
   const meta = PURPOSE_META[opts.purpose];
   const openedAt = performance.now();
   let firstAttemptRecorded = false;
   let solved = false;
+  let solvedAt = 0;
+  let completed = false;
   let closeTimer: number | null = null;
+
+  const completeOnce = (): void => {
+    if (completed) return;
+    completed = true;
+    if (closeTimer !== null) {
+      window.clearTimeout(closeTimer);
+      closeTimer = null;
+    }
+    opts.onCompleted();
+  };
 
   const isLongPrompt = opts.question.prompt.length > 34;
   const colsClass = opts.question.choices.length === 3 ? 'cols-3' : '';
@@ -64,14 +105,15 @@ export function mountMathModal(container: HTMLElement, opts: QuizModalOptions): 
   container.className = 'overlay-screen';
   container.innerHTML = `
     <div class="card card-scrollable" role="dialog" aria-modal="true" aria-labelledby="quiz-title">
+      ${renderPreflightStepper(opts.purpose)}
       <div class="quiz-header">
         <span class="quiz-badge ${meta.badgeClass}">${meta.badge}</span>
         <span class="quiz-level-tag">${getLevelPhaseLabel(opts.skillLevel)}</span>
       </div>
-      <div id="quiz-title" class="muted-note">${meta.title}</div>
+      <h2 id="quiz-title" class="quiz-subtitle">${meta.title}</h2>
       ${
         opts.question.isSpacedReview
-          ? '<div style="margin-top:6px;"><span class="review-pill">🌟 Latihan Ulang Pintar</span></div>'
+          ? '<div class="review-row"><span class="review-pill">🌟 Latihan Ulang Pintar</span></div>'
           : ''
       }
 
@@ -88,27 +130,28 @@ export function mountMathModal(container: HTMLElement, opts: QuizModalOptions): 
       ${
         opts.question.subPrompt
           ? `<p class="quiz-subprompt">${opts.question.subPrompt}</p>`
-          : '<div style="height:6px"></div>'
+          : '<div class="quiz-spacer" aria-hidden="true"></div>'
       }
 
-      <div class="choices-grid ${colsClass}" id="quiz-choices">
+      <div class="choices-grid ${colsClass}" id="quiz-choices" role="group" aria-label="Pilihan jawaban">
         ${opts.question.choices
           .map(
             (choice, idx) => `
           <button type="button" class="choice-btn" data-choice="${encodeURIComponent(choice)}" data-index="${idx}">
-            <span class="key-hint">${idx + 1}</span>
-            ${choice}
+            <span class="key-hint" aria-hidden="true">${idx + 1}</span>
+            <span class="choice-text">${choice}</span>
+            <span class="choice-state-icon" aria-hidden="true"></span>
           </button>
         `
           )
           .join('')}
       </div>
 
-      <div id="quiz-feedback-slot"></div>
+      <div id="quiz-feedback-slot" role="status" aria-live="polite" aria-atomic="true"></div>
 
       ${
         opts.onLandSafely
-          ? `<div style="margin-top:12px;">
+          ? `<div class="modal-footer-action">
               <button type="button" class="btn btn-outline btn-block" id="quiz-land-btn">
                 ${
                   opts.purpose.startsWith('preflight')
@@ -125,6 +168,7 @@ export function mountMathModal(container: HTMLElement, opts: QuizModalOptions): 
   // Auto-read aloud if voice enabled for this profile (e.g., TK)
   opts.sound.speakQuestion(opts.question.speechText, false);
 
+  const dialogEl = container.querySelector<HTMLElement>('[role="dialog"]')!;
   const speakBtn = container.querySelector<HTMLButtonElement>('#quiz-speak-btn');
   speakBtn?.addEventListener('click', () => {
     opts.sound.speakQuestion(opts.question.speechText, true);
@@ -139,11 +183,17 @@ export function mountMathModal(container: HTMLElement, opts: QuizModalOptions): 
   const feedbackSlot = container.querySelector<HTMLElement>('#quiz-feedback-slot');
   const choiceButtons = Array.from(container.querySelectorAll<HTMLButtonElement>('.choice-btn'));
 
+  const releaseFocusTrap = activateDialogFocus(dialogEl, {
+    initialFocus: dialogEl,
+    restoreFocus: false,
+  });
+
   const handleSelect = (btn: HTMLButtonElement): void => {
     if (solved || btn.disabled) return;
     const chosen = decodeURIComponent(btn.dataset.choice ?? '');
     const isCorrect = chosen === opts.question.correctAnswer;
     const elapsedMs = Math.round(performance.now() - openedAt);
+    const stateIcon = btn.querySelector<HTMLElement>('.choice-state-icon');
 
     if (!firstAttemptRecorded) {
       firstAttemptRecorded = true;
@@ -152,7 +202,9 @@ export function mountMathModal(container: HTMLElement, opts: QuizModalOptions): 
 
     if (isCorrect) {
       solved = true;
+      solvedAt = performance.now();
       btn.classList.add('correct');
+      if (stateIcon) stateIcon.textContent = '✓';
       choiceButtons.forEach((b) => {
         b.disabled = true;
       });
@@ -160,15 +212,27 @@ export function mountMathModal(container: HTMLElement, opts: QuizModalOptions): 
       opts.sound.stopSpeech();
       opts.sound.playCorrect();
       if (feedbackSlot) {
-        feedbackSlot.innerHTML = `<div class="quiz-feedback success">🌟 ${meta.successText}</div>`;
+        feedbackSlot.innerHTML = `
+          <div class="quiz-feedback success" id="quiz-success-banner" style="--auto-close-ms: ${SUCCESS_AUTO_CLOSE_MS}ms;">
+            <span>🌟 ${meta.successText}</span>
+            <div class="feedback-timer-bar" aria-hidden="true"></div>
+          </div>
+        `;
+        feedbackSlot.querySelector('#quiz-success-banner')?.addEventListener('click', () => {
+          if (performance.now() - solvedAt >= SUCCESS_SKIP_GRACE_MS) {
+            completeOnce();
+          }
+        });
       }
-      closeTimer = window.setTimeout(() => {
-        opts.onCompleted();
-      }, 620);
+      closeTimer = window.setTimeout(completeOnce, SUCCESS_AUTO_CLOSE_MS);
     } else {
       btn.classList.add('wrong');
+      if (stateIcon) stateIcon.textContent = '✕';
       btn.disabled = true;
       opts.sound.playWrong();
+      // Move keyboard focus to the next available choice so keyboard users aren't stranded on a disabled button
+      const nextEnabled = choiceButtons.find((b) => !b.disabled);
+      nextEnabled?.focus({ preventScroll: true });
       // Automatically read hint aloud when voice assistance is enabled (e.g. TK early readers)
       opts.sound.speakQuestion(`Hampir tepat! Coba lagi ya. ${opts.question.hint}`, false);
       if (feedbackSlot) {
@@ -190,17 +254,53 @@ export function mountMathModal(container: HTMLElement, opts: QuizModalOptions): 
   });
 
   const onKeyDown = (e: KeyboardEvent): void => {
-    if (solved) return;
+    if (solved) {
+      if (
+        (e.key === 'Enter' || e.key === ' ') &&
+        performance.now() - solvedAt >= SUCCESS_SKIP_GRACE_MS
+      ) {
+        e.preventDefault();
+        completeOnce();
+      }
+      return;
+    }
     const digit = Number.parseInt(e.key, 10);
     if (digit >= 1 && digit <= choiceButtons.length) {
       e.preventDefault();
       handleSelect(choiceButtons[digit - 1]);
+      return;
+    }
+
+    // Arrow-key navigation between enabled choices for keyboard/controller comfort
+    if (
+      e.key === 'ArrowRight' ||
+      e.key === 'ArrowDown' ||
+      e.key === 'ArrowLeft' ||
+      e.key === 'ArrowUp'
+    ) {
+      const enabled = choiceButtons.filter((b) => !b.disabled);
+      if (enabled.length === 0) return;
+      const currentIdx = enabled.indexOf(document.activeElement as HTMLButtonElement);
+      if (currentIdx === -1) {
+        if (document.activeElement !== dialogEl && !dialogEl.contains(document.activeElement)) {
+          return;
+        }
+        e.preventDefault();
+        const startIdx = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? enabled.length - 1 : 0;
+        enabled[startIdx].focus();
+        return;
+      }
+      e.preventDefault();
+      const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
+      const nextIdx = (currentIdx + step + enabled.length) % enabled.length;
+      enabled[nextIdx].focus();
     }
   };
   window.addEventListener('keydown', onKeyDown);
 
   return () => {
     window.removeEventListener('keydown', onKeyDown);
+    releaseFocusTrap();
     if (closeTimer !== null) window.clearTimeout(closeTimer);
     opts.sound.stopSpeech();
   };

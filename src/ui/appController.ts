@@ -1,15 +1,7 @@
 import { SoundSynth } from '../audio/soundSynth';
-import {
-  INITIAL_AMMO_REWARD,
-  INITIAL_FUEL_REWARD,
-  MAX_AMMO,
-  MAX_FUEL,
-  REARM_REWARD,
-  REFUEL_REWARD,
-} from '../game/constants';
+import { MAX_AMMO, INITIAL_AMMO_REWARD, INITIAL_FUEL_REWARD, REARM_REWARD, REFUEL_REWARD } from '../game/constants';
 import { MathFighterEngine } from '../game/engine';
 import {
-  DOUBLE_LASER_DURATION_SEC,
   getPilotRankProgress,
   isShipUnlocked,
   SHIP_UNLOCK_RULES,
@@ -34,9 +26,12 @@ import {
   ensureTodayUsage,
   evaluateScreenTime,
   formatTimeClock,
+  getLocalDateKey,
   tickUsage,
 } from '../wellbeing/screenTimeManager';
+import { activateDialogFocus } from './dialogFocus';
 import { escapeHtml } from './escapeHtml';
+import { HudDomSync } from './hudSync';
 import { mountMathModal, type QuizPurpose } from './mathModal';
 import { mountParentalGateModal, mountParentDashboard } from './parentPanel';
 import {
@@ -69,27 +64,16 @@ export class MathFighterApp {
   private overlayEl!: HTMLElement;
 
   // HUD dynamic refs
-  private hudPilotEl!: HTMLElement;
-  private hudScoreEl!: HTMLElement;
-  private hudTimeEl!: HTMLElement;
-  private hudFuelTextEl!: HTMLElement;
-  private hudFuelBarEl!: HTMLElement;
+  private hudSync!: HudDomSync;
   private hudFuelBtnEl!: HTMLButtonElement;
-  private hudAmmoTextEl!: HTMLElement;
-  private hudAmmoBarEl!: HTMLElement;
   private hudAmmoBtnEl!: HTMLButtonElement;
-  private hudShieldEl!: HTMLElement;
-  private hudSectorProgressEl!: HTMLElement;
-  private hudStarPowerEl!: HTMLElement;
-  private hudStarPowerIconEl!: HTMLElement;
-  private hudStarPowerBarEl!: HTMLElement;
-  private hudStarPowerValEl!: HTMLElement;
   private hudMuteBtnEl!: HTMLButtonElement;
   private hudFirePadBtnEl!: HTMLButtonElement;
 
   private currentView: AppView = 'welcome';
   private returnViewAfterParent: AppView = 'welcome';
   private activeOverlayCleanup: (() => void) | null = null;
+  private firePointerId: number | null = null;
   private persistAccumulatorSec = 0;
   private creditedRunScore = 0;
 
@@ -120,53 +104,64 @@ export class MathFighterApp {
         <div class="hud-layer hidden" id="hud-layer">
           <div class="hud-top">
             <div class="hud-row">
-              <div class="hud-pill" id="hud-pilot">✈️ Pilot · Sektor 1</div>
-              <div class="hud-pill" id="hud-score">⭐ 0</div>
+              <div class="hud-pill hud-pill--pilot" id="hud-pilot">✈️ Pilot · S1</div>
+              <div class="hud-pill hud-pill--score" id="hud-score">⭐ 0</div>
               <div class="hud-actions">
-                <button type="button" class="icon-btn" id="hud-mute-btn" title="Suara" aria-label="Suara">🔊</button>
-                <button type="button" class="icon-btn" id="hud-pause-btn" title="Jeda" aria-label="Jeda">⏸️</button>
+                <button type="button" class="icon-btn" id="hud-mute-btn" title="Suara" aria-label="Matikan suara" aria-pressed="true">🔊</button>
+                <button type="button" class="icon-btn" id="hud-pause-btn" title="Jeda (P / Esc)" aria-label="Jeda permainan">⏸️</button>
               </div>
             </div>
 
             <div class="resource-grid">
-              <button type="button" class="resource-btn" id="hud-fuel-btn" title="Klik untuk isi bahan bakar lewat soal">
+              <button type="button" class="resource-btn" id="hud-fuel-btn" title="Ketuk untuk isi bahan bakar lewat soal" aria-label="Bahan bakar 0 persen">
                 <div class="resource-label">
-                  <span>⛽ Bahan Bakar</span>
-                  <span id="hud-fuel-text">0%</span>
+                  <span class="resource-name">
+                    <span aria-hidden="true">⛽</span>
+                    <span class="resource-title">Bahan Bakar</span>
+                    <span class="resource-warn-tag" id="hud-fuel-warn" hidden>⚠️ Isi!</span>
+                  </span>
+                  <span class="resource-value" id="hud-fuel-text">0%</span>
                 </div>
-                <div class="meter-track">
+                <div class="meter-track" id="hud-fuel-track" role="progressbar" aria-label="Level bahan bakar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
                   <div class="meter-fill fuel" id="hud-fuel-bar" style="width:0%"></div>
                 </div>
               </button>
 
-              <button type="button" class="resource-btn" id="hud-ammo-btn" title="Klik untuk isi amunisi lewat soal">
+              <button type="button" class="resource-btn" id="hud-ammo-btn" title="Ketuk untuk isi amunisi lewat soal" aria-label="Amunisi 0">
                 <div class="resource-label">
-                  <span>⚡ Amunisi</span>
-                  <span id="hud-ammo-text">0</span>
+                  <span class="resource-name">
+                    <span aria-hidden="true">⚡</span>
+                    <span class="resource-title">Amunisi</span>
+                    <span class="resource-warn-tag" id="hud-ammo-warn" hidden>⚠️ Isi!</span>
+                  </span>
+                  <span class="resource-value" id="hud-ammo-text">0</span>
                 </div>
-                <div class="meter-track">
+                <div class="meter-track" id="hud-ammo-track" role="progressbar" aria-label="Level amunisi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
                   <div class="meter-fill ammo" id="hud-ammo-bar" style="width:0%"></div>
                 </div>
               </button>
             </div>
 
             <div class="hud-subbar">
-              <div class="shield-row" id="hud-shield" aria-label="Perisai">🛡️🛡️🛡️</div>
-              <div class="hud-pill" id="hud-sector-progress" style="font-size:0.76rem;padding:4px 10px;">🎯 0/8</div>
-              <div class="hud-pill" id="hud-time" style="font-size:0.76rem;padding:4px 10px;">⏱️ 25:00</div>
+              <div class="shield-row" id="hud-shield" role="img" aria-label="Perisai 3 dari 3">🛡️🛡️🛡️</div>
+              <div class="hud-pill hud-pill--compact" id="hud-sector-progress">🎯 0/8</div>
+              <div class="hud-pill hud-pill--compact" id="hud-time">⏱️ 25:00</div>
             </div>
           </div>
 
           <div class="hud-bottom">
-            <div class="star-power-pill" id="hud-star-power" aria-label="Star Power">
-              <span id="hud-sp-icon">🌟</span>
-              <div class="sp-mini-track">
-                <div class="sp-mini-fill" id="hud-sp-bar" style="width:0%"></div>
+            <div class="hud-bottom-left">
+              <div class="star-power-pill" id="hud-star-power" role="status" aria-label="Star Power 0 persen">
+                <span id="hud-sp-icon" aria-hidden="true">🌟</span>
+                <div class="sp-mini-track" aria-hidden="true">
+                  <div class="sp-mini-fill" id="hud-sp-bar" style="width:0%"></div>
+                </div>
+                <span id="hud-sp-val">0%</span>
               </div>
-              <span id="hud-sp-val">0%</span>
+              <div class="hud-keys-hint" aria-hidden="true">WASD / Panah · Spasi · P</div>
             </div>
             <div class="hud-controls-right">
-              <button type="button" class="fire-pad-btn" id="hud-fire-btn">🚀<br/>Tembak</button>
+              <button type="button" class="fire-pad-btn" id="hud-fire-btn" aria-label="Tembak roket">🚀<br/>Tembak</button>
             </div>
           </div>
         </div>
@@ -180,23 +175,32 @@ export class MathFighterApp {
     this.hudLayerEl = this.root.querySelector<HTMLElement>('#hud-layer')!;
     this.overlayEl = this.root.querySelector<HTMLElement>('#overlay-root')!;
 
-    this.hudPilotEl = this.root.querySelector('#hud-pilot')!;
-    this.hudScoreEl = this.root.querySelector('#hud-score')!;
-    this.hudTimeEl = this.root.querySelector('#hud-time')!;
-    this.hudFuelTextEl = this.root.querySelector('#hud-fuel-text')!;
-    this.hudFuelBarEl = this.root.querySelector('#hud-fuel-bar')!;
     this.hudFuelBtnEl = this.root.querySelector('#hud-fuel-btn')!;
-    this.hudAmmoTextEl = this.root.querySelector('#hud-ammo-text')!;
-    this.hudAmmoBarEl = this.root.querySelector('#hud-ammo-bar')!;
     this.hudAmmoBtnEl = this.root.querySelector('#hud-ammo-btn')!;
-    this.hudShieldEl = this.root.querySelector('#hud-shield')!;
-    this.hudSectorProgressEl = this.root.querySelector('#hud-sector-progress')!;
-    this.hudStarPowerEl = this.root.querySelector('#hud-star-power')!;
-    this.hudStarPowerIconEl = this.root.querySelector('#hud-sp-icon')!;
-    this.hudStarPowerBarEl = this.root.querySelector('#hud-sp-bar')!;
-    this.hudStarPowerValEl = this.root.querySelector('#hud-sp-val')!;
     this.hudMuteBtnEl = this.root.querySelector('#hud-mute-btn')!;
     this.hudFirePadBtnEl = this.root.querySelector('#hud-fire-btn')!;
+
+    this.hudSync = new HudDomSync({
+      pilotEl: this.root.querySelector('#hud-pilot')!,
+      scoreEl: this.root.querySelector('#hud-score')!,
+      timeEl: this.root.querySelector('#hud-time')!,
+      fuelTextEl: this.root.querySelector('#hud-fuel-text')!,
+      fuelBarEl: this.root.querySelector('#hud-fuel-bar')!,
+      fuelBtnEl: this.hudFuelBtnEl,
+      fuelTrackEl: this.root.querySelector('#hud-fuel-track')!,
+      fuelWarnEl: this.root.querySelector('#hud-fuel-warn')!,
+      ammoTextEl: this.root.querySelector('#hud-ammo-text')!,
+      ammoBarEl: this.root.querySelector('#hud-ammo-bar')!,
+      ammoBtnEl: this.hudAmmoBtnEl,
+      ammoTrackEl: this.root.querySelector('#hud-ammo-track')!,
+      ammoWarnEl: this.root.querySelector('#hud-ammo-warn')!,
+      shieldEl: this.root.querySelector('#hud-shield')!,
+      sectorProgressEl: this.root.querySelector('#hud-sector-progress')!,
+      starPowerEl: this.root.querySelector('#hud-star-power')!,
+      starPowerIconEl: this.root.querySelector('#hud-sp-icon')!,
+      starPowerBarEl: this.root.querySelector('#hud-sp-bar')!,
+      starPowerValEl: this.root.querySelector('#hud-sp-val')!,
+    });
 
     // Bind HUD interactive controls
     this.root.querySelector('#hud-pause-btn')?.addEventListener('click', () => {
@@ -229,16 +233,14 @@ export class MathFighterApp {
     });
 
     // Virtual fire button with pointer capture for reliable mobile multi-touch
-    let firePointerId: number | null = null;
     const releaseFire = (e: PointerEvent): void => {
-      if (firePointerId !== e.pointerId) return;
-      firePointerId = null;
-      this.engine.setExternalFireHeld(false);
+      if (this.firePointerId !== e.pointerId) return;
+      this.resetFirePad();
     };
     this.hudFirePadBtnEl.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      if (firePointerId !== null) return;
-      firePointerId = e.pointerId;
+      if (this.firePointerId !== null) return;
+      this.firePointerId = e.pointerId;
       this.engine.setExternalFireHeld(true);
       try {
         this.hudFirePadBtnEl.setPointerCapture(e.pointerId);
@@ -249,6 +251,11 @@ export class MathFighterApp {
     this.hudFirePadBtnEl.addEventListener('pointerup', releaseFire);
     this.hudFirePadBtnEl.addEventListener('pointercancel', releaseFire);
     this.hudFirePadBtnEl.addEventListener('lostpointercapture', releaseFire);
+  }
+
+  private resetFirePad(): void {
+    this.firePointerId = null;
+    this.engine.setExternalFireHeld(false);
   }
 
   private initEngine(): void {
@@ -271,10 +278,22 @@ export class MathFighterApp {
 
   private bindGlobalListeners(): void {
     window.addEventListener('resize', () => this.engine.handleResize());
+    window.addEventListener('blur', () => this.resetFirePad());
 
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState !== 'visible' && this.currentView === 'playing') {
-        this.openPauseMenu();
+      if (document.visibilityState !== 'visible') {
+        if (this.currentView === 'playing') {
+          this.openPauseMenu();
+        }
+        return;
+      }
+      // If tab stayed open overnight on Welcome / Daily Limit, refresh UI for the new day's quota
+      const active = this.activeProfile;
+      if (active && active.dailyUsage.dateKey !== getLocalDateKey()) {
+        this.saveProfile({ ...active, dailyUsage: ensureTodayUsage(active.dailyUsage) });
+        if (this.currentView === 'welcome' || this.currentView === 'daily_limit') {
+          this.renderWelcome();
+        }
       }
     });
 
@@ -286,7 +305,15 @@ export class MathFighterApp {
     });
   }
 
-  private clearOverlay(): void {
+  private setHudInteractive(interactive: boolean): void {
+    if (!interactive) {
+      this.resetFirePad();
+    }
+    this.hudLayerEl.inert = !interactive;
+    this.hudLayerEl.setAttribute('aria-hidden', String(!interactive));
+  }
+
+  private clearOverlay(restoreHud = true): void {
     if (this.activeOverlayCleanup) {
       this.activeOverlayCleanup();
       this.activeOverlayCleanup = null;
@@ -294,6 +321,9 @@ export class MathFighterApp {
     this.overlayEl.scrollTop = 0;
     this.overlayEl.className = 'overlay-screen hidden';
     this.overlayEl.innerHTML = '';
+    if (restoreHud) {
+      this.setHudInteractive(true);
+    }
   }
 
   private saveProfile(profile: PlayerProfile): void {
@@ -308,17 +338,23 @@ export class MathFighterApp {
     this.sound.setEnabled(profile.soundEnabled);
     this.sound.setVoiceEnabled(profile.voiceReadEnabled);
     this.hudMuteBtnEl.textContent = profile.soundEnabled ? '🔊' : '🔇';
+    this.hudMuteBtnEl.setAttribute('aria-pressed', String(profile.soundEnabled));
+    this.hudMuteBtnEl.setAttribute(
+      'aria-label',
+      profile.soundEnabled ? 'Matikan suara' : 'Aktifkan suara'
+    );
   }
 
   private syncGradeTypography(grade: GradePreset): void {
     this.shellEl.dataset.grade = grade;
   }
 
-  private renderWelcome(): void {
-    this.clearOverlay();
+  private renderWelcome(focusNameInput = false): void {
+    this.clearOverlay(false);
     this.engine.pause();
     this.currentView = 'welcome';
     this.hudLayerEl.classList.add('hidden');
+    this.setHudInteractive(false);
 
     const profiles = this.store.profiles;
     const active = this.activeProfile;
@@ -327,9 +363,10 @@ export class MathFighterApp {
 
     this.overlayEl.className = 'overlay-screen welcome-bg';
     this.overlayEl.innerHTML = `
-      <div class="hero-badge">✈️ Game Edukasi Matematika TK – SD</div>
-      <h1 class="hero-title">Math Fighter</h1>
-      <p class="hero-subtitle">Jawab soal untuk isi bahan bakar & amunisi, lalu jelajahi angkasa!</p>
+      <header class="hero-header">
+        <h1 class="hero-title">✈️ Math Fighter</h1>
+        <div class="hero-badge">Petualangan Matematika TK – SD</div>
+      </header>
 
       <div class="card card-scrollable">
         ${
@@ -338,9 +375,9 @@ export class MathFighterApp {
             : this.renderCreateProfileCard(profiles.length > 0)
         }
 
-        <div style="margin-top:12px;display:flex;justify-content:center;">
-          <button type="button" class="btn btn-outline btn-block" id="welcome-parent-btn" style="min-height:42px;font-size:0.88rem;">
-            👨‍👩‍👧 Panel & Panduan Orang Tua
+        <div class="welcome-parent-wrap">
+          <button type="button" class="btn btn-outline btn-block btn-sm" id="welcome-parent-btn">
+            👨‍👩‍👧 Panel Orang Tua
           </button>
         </div>
       </div>
@@ -353,7 +390,7 @@ export class MathFighterApp {
     if (!showCreateForm && active) {
       this.bindExistingProfilesEvents(active);
     } else {
-      this.bindCreateProfileEvents();
+      this.bindCreateProfileEvents(focusNameInput);
     }
   }
 
@@ -364,53 +401,59 @@ export class MathFighterApp {
 
     return `
       <div class="form-group">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <span class="form-label" style="margin:0;">Pilih Pilot</span>
-          <button type="button" class="btn btn-outline" id="add-pilot-btn" style="min-height:38px;padding:6px 12px;font-size:0.88rem;">+ Pilot Baru</button>
+        <div class="section-header-row">
+          <span class="form-label section-header-label">Pilot</span>
+          <button type="button" class="btn btn-outline btn-sm" id="add-pilot-btn">+ Pilot Baru</button>
         </div>
 
-        <div class="profile-list">
+        <div class="profile-list" role="group" aria-label="Daftar profil pilot">
           ${profiles
             .map((p) => {
               const color = SHIP_COLORS[p.avatarColor];
               const pRank = getPilotRankProgress(p.totalStars, p.highestSector);
               const isSelected = p.id === active.id;
               return `
-                <div class="profile-item ${isSelected ? 'active' : ''}">
-                  <div class="profile-meta" data-select-profile="${p.id}">
-                    <div class="profile-dot" style="background:linear-gradient(135deg,${color.primary},${color.secondary});">✈️</div>
-                    <div>
-                      <div class="profile-name">${escapeHtml(p.name)} · ${pRank.current.icon} ${pRank.current.title}</div>
-                      <div class="profile-sub">${GRADE_PRESETS[p.gradePreset].shortLabel} · ⭐ ${p.totalStars.toLocaleString('id-ID')} · Sektor ${p.highestSector}</div>
+                <button
+                  type="button"
+                  class="profile-select-btn ${isSelected ? 'active' : ''}"
+                  data-select-profile="${p.id}"
+                  aria-pressed="${isSelected}"
+                >
+                  <div class="profile-dot" style="background:linear-gradient(135deg,${color.primary},${color.secondary});" aria-hidden="true">✈️</div>
+                  <div class="profile-info">
+                    <div class="profile-name">
+                      <span class="profile-name-text">${escapeHtml(p.name)}</span>
+                      <span class="profile-grade-tag">${GRADE_PRESETS[p.gradePreset].shortLabel}</span>
                     </div>
+                    <div class="profile-sub">${pRank.current.icon} ${pRank.current.title} · ⭐ ${p.totalStars.toLocaleString('id-ID')} · S${p.highestSector}</div>
                   </div>
-                </div>
+                  ${isSelected ? '<span class="profile-check" aria-hidden="true">✓</span>' : ''}
+                </button>
               `;
             })
             .join('')}
         </div>
       </div>
 
-      <div class="rank-card">
-        <div class="rank-card-head">
-          <span>${rank.current.icon} <strong>${rank.current.title}</strong></span>
-          <span>⭐ ${active.totalStars.toLocaleString('id-ID')} · S${active.highestSector}</span>
+      <div class="pilot-status-strip">
+        <div class="pilot-status-row">
+          <span>
+            ${
+              rank.next
+                ? `${rank.next.icon} Target: ⭐ ${active.totalStars.toLocaleString('id-ID')}/${rank.next.minStars.toLocaleString('id-ID')} · S${active.highestSector}/${rank.next.minSector}`
+                : `${rank.current.icon} ${rank.current.title} · Pangkat Maks!`
+            }
+          </span>
+          <span class="status-time-chip" title="Sisa waktu bermain sehat hari ini">⏱️ ${formatTimeClock(evalState.remainingSeconds)}</span>
         </div>
-        <div class="topic-bar" style="margin:6px 0;">
+        <div class="topic-bar rank-bar" role="progressbar" aria-label="Progres pangkat pilot" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${rank.progressPct}">
           <div class="topic-bar-fill" style="width:${rank.progressPct}%"></div>
-        </div>
-        <div class="muted-note" style="font-size:0.84rem;">
-          ${
-            rank.next
-              ? `Syarat ${rank.next.icon} <strong>${rank.next.title}</strong>: ⭐ ${active.totalStars.toLocaleString('id-ID')}/${rank.next.minStars.toLocaleString('id-ID')} · Sektor ${active.highestSector}/${rank.next.minSector}`
-              : '🎉 Pangkat tertinggi tercapai! Kamu Legenda Angkasa!'
-          }
         </div>
       </div>
 
       <div class="form-group">
-        <label class="form-label">Hanggar Pesawat</label>
-        <div class="hangar-grid">
+        <div class="form-label">Hanggar Pesawat</div>
+        <div class="hangar-grid" role="group" aria-label="Pilih warna pesawat">
           ${allShips
             .map((key) => {
               const c = SHIP_COLORS[key];
@@ -427,6 +470,7 @@ export class MathFighterApp {
                   class="hangar-chip ${selected ? 'selected' : ''} ${unlocked ? '' : 'locked'}"
                   data-equip-ship="${key}"
                   data-color="${key}"
+                  aria-pressed="${selected}"
                   ${unlocked ? '' : 'disabled'}
                   style="background:${bgStyle};"
                   title="${unlocked ? `Pilih pesawat ${c.label}` : `Terkunci: butuh ${rule.minStars.toLocaleString('id-ID')} ⭐ & Sektor ${rule.minSector}`}"
@@ -440,24 +484,8 @@ export class MathFighterApp {
         </div>
       </div>
 
-      ${
-        active.gradePreset === 'tk'
-          ? `<div class="co-view-banner">
-              👨‍👩‍👧 <strong>Pendampingan Orang Tua (WHO & IDAI):</strong> Untuk usia TK (4–6 tahun), yuk bermain dan membaca soal bersama Ayah atau Bunda!
-            </div>`
-          : ''
-      }
-
-      <div class="guideline-box" style="margin-bottom:12px;">
-        <h4>⏱️ Waktu Sehat Hari Ini (${escapeHtml(active.name)})</h4>
-        <p>
-          Sisa kuota bermain: <strong>${formatTimeClock(evalState.remainingSeconds)}</strong> ·
-          Jeda mata 20-20-20 setiap <strong>${active.screenTimeConfig.eyeBreakIntervalMinutes} menit</strong>.
-        </p>
-      </div>
-
       <button type="button" class="btn btn-primary btn-block" id="start-mission-btn">
-        🚀 Mulai Misi Terbang (${escapeHtml(active.name)})
+        🚀 Mulai Terbang (${escapeHtml(active.name)})
       </button>
     `;
   }
@@ -485,7 +513,7 @@ export class MathFighterApp {
     this.overlayEl.querySelector('#add-pilot-btn')?.addEventListener('click', () => {
       this.creatingNewProfile = true;
       this.draftName = '';
-      this.renderWelcome();
+      this.renderWelcome(true);
     });
 
     this.overlayEl.querySelector('#start-mission-btn')?.addEventListener('click', () => {
@@ -496,36 +524,37 @@ export class MathFighterApp {
   private renderCreateProfileCard(hasExisting: boolean): string {
     return `
       <form id="create-pilot-form">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <h2 style="font-size:1.25rem;">Daftar Pilot Baru</h2>
+        <div class="section-header-row">
+          <h2 class="create-heading">Pilot Baru</h2>
           ${
             hasExisting
-              ? `<button type="button" class="btn btn-outline" id="cancel-create-btn" style="min-height:34px;padding:4px 10px;font-size:0.78rem;">← Kembali</button>`
+              ? `<button type="button" class="btn btn-outline btn-sm" id="cancel-create-btn">← Kembali</button>`
               : ''
           }
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="pilot-name-input">Siapa nama pilotnya?</label>
+          <label class="form-label" for="pilot-name-input">Nama Pilot</label>
           <input
             id="pilot-name-input"
             class="text-input"
             type="text"
             maxlength="24"
-            placeholder="Contoh: Bintang, Aisyah, Raka..."
+            placeholder="Contoh: Bintang"
             value="${escapeHtml(this.draftName)}"
             required
           />
         </div>
 
         <div class="form-group">
-          <label class="form-label">Pilih Jenjang Belajar (Soal terkunci sesuai jenjang)</label>
-          <div class="grade-grid">
+          <div class="form-label">Jenjang Belajar</div>
+          <div class="grade-grid" role="group" aria-label="Pilih jenjang belajar">
             ${(Object.keys(GRADE_PRESETS) as GradePreset[])
               .map((key) => {
                 const g = GRADE_PRESETS[key];
+                const isSelected = this.draftGrade === key;
                 return `
-                  <button type="button" class="grade-option ${this.draftGrade === key ? 'selected' : ''}" data-grade="${key}">
+                  <button type="button" class="grade-option ${isSelected ? 'selected' : ''}" data-grade="${key}" aria-pressed="${isSelected}">
                     <strong>${g.shortLabel}</strong>
                     <span>${g.ageRange}</span>
                   </button>
@@ -533,35 +562,20 @@ export class MathFighterApp {
               })
               .join('')}
           </div>
-          <p class="muted-note" style="margin:8px 0 0;">
-            📚 Materi ${GRADE_PRESETS[this.draftGrade].shortLabel}: ${GRADE_PRESETS[this.draftGrade].curriculumSummary}
-          </p>
-        </div>
-
-        ${
-          this.draftGrade === 'tk'
-            ? `<div class="co-view-banner">
-                👨‍👩‍👧 <strong>Saran WHO & IDAI:</strong> Untuk usia TK (4–6 tahun), bermain sambil didampingi Ayah/Bunda membuat belajar jauh lebih seru & aman.
-              </div>`
-            : ''
-        }
-
-        <div class="guideline-box" style="margin-bottom:12px;">
-          <h4>✈️ Pesawat Awal: Matahari</h4>
-          <p>
-            Semua pilot memulai dengan pesawat <strong>Matahari</strong>. Kumpulkan minimal <strong>5.000 ⭐</strong> dan jelajahi sektor lebih tinggi untuk membuka 6 pesawat lainnya di Hanggar!
-          </p>
         </div>
 
         <button type="submit" class="btn btn-primary btn-block">
-          🚀 Siapkan Pesawat & Mulai!
+          🚀 Mulai Terbang!
         </button>
       </form>
     `;
   }
 
-  private bindCreateProfileEvents(): void {
+  private bindCreateProfileEvents(focusNameInput = false): void {
     const nameInput = this.overlayEl.querySelector<HTMLInputElement>('#pilot-name-input');
+    if (focusNameInput) {
+      nameInput?.focus({ preventScroll: true });
+    }
     nameInput?.addEventListener('input', () => {
       this.draftName = nameInput.value;
     });
@@ -627,6 +641,7 @@ export class MathFighterApp {
     this.saveProfile(withSession);
 
     this.creditedRunScore = 0;
+    this.hudSync.reset();
     this.hudLayerEl.classList.remove('hidden');
     this.engine.resetForNewMission({
       gradePreset: withSession.gradePreset,
@@ -643,7 +658,8 @@ export class MathFighterApp {
     const profile = this.activeProfile;
     if (!profile) return;
 
-    this.clearOverlay();
+    this.clearOverlay(false);
+    this.setHudInteractive(false);
     this.currentView = purpose.startsWith('preflight') ? 'preflight' : 'quiz';
     const question = nextAdaptiveQuestion(profile.adaptiveState);
 
@@ -670,13 +686,14 @@ export class MathFighterApp {
         this.saveProfile(updated);
       },
       onCompleted: () => {
-        this.clearOverlay();
         if (purpose === 'preflight_fuel') {
+          this.clearOverlay(false);
           // Fill initial fuel visually then ask Ammo quiz before launch
           this.engine.refillFuel(INITIAL_FUEL_REWARD);
           this.openQuizModal('preflight_ammo');
           return;
         }
+        this.clearOverlay(true);
         if (purpose === 'preflight_ammo') {
           this.engine.applyPreflightSupplies(INITIAL_FUEL_REWARD, INITIAL_AMMO_REWARD);
           this.currentView = 'playing';
@@ -775,51 +792,18 @@ export class MathFighterApp {
 
   private updateTimeBadge(profile: PlayerProfile): void {
     const evaluation = evaluateScreenTime(profile.dailyUsage, profile.screenTimeConfig);
-    this.hudTimeEl.textContent = `⏱️ ${formatTimeClock(evaluation.remainingSeconds)}`;
-    this.hudTimeEl.classList.toggle('wind-down', evaluation.status === 'WIND_DOWN');
+    this.hudSync.syncTime(formatTimeClock(evaluation.remainingSeconds), evaluation.status === 'WIND_DOWN');
   }
 
   private updateHudDom(hud: HudSnapshot): void {
     const profile = this.activeProfile;
     const name = profile?.name ?? 'Pilot';
-    this.hudPilotEl.textContent = `✈️ ${name} · S${hud.sector}`;
-    this.hudScoreEl.textContent = `⭐ ${hud.score}`;
-
-    const fuelPct = Math.max(0, Math.min(100, Math.round((hud.fuel / MAX_FUEL) * 100)));
-    this.hudFuelTextEl.textContent = `${fuelPct}%`;
-    this.hudFuelBarEl.style.width = `${fuelPct}%`;
-    this.hudFuelBtnEl.classList.toggle('low', fuelPct <= 22);
-
-    const ammoPct = Math.max(0, Math.min(100, Math.round((hud.ammo / MAX_AMMO) * 100)));
-    this.hudAmmoTextEl.textContent = `${hud.ammo}/${MAX_AMMO}`;
-    this.hudAmmoBarEl.style.width = `${ammoPct}%`;
-    this.hudAmmoBtnEl.classList.toggle('low', hud.ammo <= 4);
-
-    this.hudShieldEl.textContent =
-      '🛡️'.repeat(hud.shield) + '🤍'.repeat(Math.max(0, hud.maxShield - hud.shield));
-    this.hudSectorProgressEl.textContent = hud.isBossActive
-      ? '👾 Mini-Boss!'
-      : `🎯 ${hud.sectorProgress}/${hud.sectorGoal}`;
-
-    if (hud.doubleLaserSec > 0) {
-      const remainPct = Math.max(
-        0,
-        Math.min(100, Math.round((hud.doubleLaserSec / DOUBLE_LASER_DURATION_SEC) * 100))
-      );
-      this.hudStarPowerEl.classList.add('active');
-      this.hudStarPowerIconEl.textContent = '⚡2x';
-      this.hudStarPowerBarEl.style.width = `${remainPct}%`;
-      this.hudStarPowerValEl.textContent = `⏱ ${hud.doubleLaserSec}d`;
-    } else {
-      this.hudStarPowerEl.classList.remove('active');
-      this.hudStarPowerIconEl.textContent = '🌟';
-      this.hudStarPowerBarEl.style.width = `${hud.starPowerPct}%`;
-      this.hudStarPowerValEl.textContent = `${hud.starPowerPct}%`;
-    }
+    this.hudSync.syncHud(hud, name);
   }
 
   private openPauseMenu(): void {
-    this.clearOverlay();
+    this.clearOverlay(false);
+    this.setHudInteractive(false);
     this.engine.pause();
     this.saveCurrentRunHighs();
     this.currentView = 'paused';
@@ -828,13 +812,17 @@ export class MathFighterApp {
 
     this.overlayEl.className = 'overlay-screen';
     this.overlayEl.innerHTML = `
-      <div class="card center-text" role="dialog" aria-modal="true">
-        <h2>⏸️ Pesawat Dijeda</h2>
-        <p class="muted-note" style="margin-top:6px;">
-          Sektor ${hud.sector}: <strong>${escapeHtml(hud.sectorName)}</strong> · Skor ⭐ ${hud.score}
+      <div class="card center-text" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+        <h2 id="pause-title">⏸️ Pesawat Dijeda</h2>
+        <p class="muted-note modal-copy-gap">
+          Sektor ${hud.sector}: <strong>${escapeHtml(hud.sectorName)}</strong> · Skor ⭐ ${hud.score.toLocaleString('id-ID')}
           ${profile ? `<br/>${getLevelPhaseLabel(profile.adaptiveState.skillLevel)}` : ''}
         </p>
-        <div style="display:flex;flex-direction:column;gap:8px;margin-top:16px;">
+        <div class="pause-controls-tip">
+          <span>🎮 Gerak: Seret jari / WASD / Panah</span>
+          <span>🚀 Tembak: Tombol Tembak / Spasi · Jawab cepat: 1–4</span>
+        </div>
+        <div class="modal-actions">
           <button type="button" class="btn btn-primary btn-block" id="pause-resume-btn">▶️ Lanjut Terbang</button>
           <button type="button" class="btn btn-sky btn-block" id="pause-parent-btn">👨‍👩‍👧 Panel Orang Tua</button>
           <button type="button" class="btn btn-outline btn-block" id="pause-home-btn">🏠 Kembali ke Hanggar</button>
@@ -842,11 +830,15 @@ export class MathFighterApp {
       </div>
     `;
 
-    this.overlayEl.querySelector('#pause-resume-btn')?.addEventListener('click', () => {
+    const resumeGame = (): void => {
       this.clearOverlay();
       this.currentView = 'playing';
       this.engine.resume();
-    });
+    };
+
+    const dialogEl = this.overlayEl.querySelector<HTMLElement>('[role="dialog"]')!;
+    const resumeBtn = this.overlayEl.querySelector<HTMLButtonElement>('#pause-resume-btn');
+    resumeBtn?.addEventListener('click', resumeGame);
 
     this.overlayEl.querySelector('#pause-parent-btn')?.addEventListener('click', () => {
       this.openParentGate('paused');
@@ -855,14 +847,22 @@ export class MathFighterApp {
     this.overlayEl.querySelector('#pause-home-btn')?.addEventListener('click', () => {
       this.renderWelcome();
     });
+
+    this.activeOverlayCleanup = activateDialogFocus(dialogEl, {
+      initialFocus: dialogEl,
+      onEscape: resumeGame,
+      restoreFocus: false,
+    });
   }
 
   private openEyeBreak(profile: PlayerProfile, onAfterBreak?: () => void): void {
-    this.clearOverlay();
+    this.clearOverlay(false);
+    this.setHudInteractive(false);
     this.currentView = 'eyebreak';
     this.activeOverlayCleanup = mountEyeBreakModal(
       this.overlayEl,
       profile.screenTimeConfig.eyeBreakDurationSeconds,
+      this.sound,
       () => {
         const latest = this.activeProfile;
         if (latest) {
@@ -883,9 +883,10 @@ export class MathFighterApp {
   }
 
   private openDailyLimitLock(profile: PlayerProfile): void {
-    this.clearOverlay();
+    this.clearOverlay(false);
+    this.setHudInteractive(false);
     this.currentView = 'daily_limit';
-    mountDailyLimitModal(
+    this.activeOverlayCleanup = mountDailyLimitModal(
       this.overlayEl,
       profile,
       () => this.openParentGate('daily_limit'),
@@ -894,9 +895,10 @@ export class MathFighterApp {
   }
 
   private openBedtimeLock(profile: PlayerProfile): void {
-    this.clearOverlay();
+    this.clearOverlay(false);
+    this.setHudInteractive(false);
     this.currentView = 'bedtime';
-    mountBedtimeModal(
+    this.activeOverlayCleanup = mountBedtimeModal(
       this.overlayEl,
       profile,
       () => this.openParentGate('bedtime'),
@@ -905,19 +907,21 @@ export class MathFighterApp {
   }
 
   private openParentGate(returnTo: AppView): void {
-    this.clearOverlay();
+    this.clearOverlay(false);
+    this.setHudInteractive(false);
     this.returnViewAfterParent = returnTo;
     this.currentView = 'parent_gate';
-    mountParentalGateModal(this.overlayEl, this.store.parentPinHash, {
+    this.activeOverlayCleanup = mountParentalGateModal(this.overlayEl, this.store.parentPinHash, {
       onUnlocked: () => this.openParentDashboard(),
       onCancel: () => this.returnFromParent(),
     });
   }
 
   private openParentDashboard(): void {
-    this.clearOverlay();
+    this.clearOverlay(false);
+    this.setHudInteractive(false);
     this.currentView = 'parent_dashboard';
-    mountParentDashboard(this.overlayEl, this.store, this.activeProfile, {
+    this.activeOverlayCleanup = mountParentDashboard(this.overlayEl, this.store, this.activeProfile, {
       onUpdateProfile: (updated) => {
         this.saveProfile(updated);
         this.syncGradeTypography(updated.gradePreset);

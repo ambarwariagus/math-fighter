@@ -5,6 +5,13 @@ export class SoundSynth {
 
   setEnabled(enabled: boolean): void {
     this.enabled = enabled;
+    if (!enabled) {
+      this.stopSpeech();
+    }
+  }
+
+  isEnabled(): boolean {
+    return this.enabled;
   }
 
   setVoiceEnabled(enabled: boolean): void {
