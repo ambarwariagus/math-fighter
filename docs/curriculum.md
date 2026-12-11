@@ -104,6 +104,7 @@ Saat anak menjawab kurang tepat, Math Fighter tidak menghukum keras dan **tidak 
 | Dekat ratusan/puluhan bulat (`529 − 296`, `46 + 29`) | **Melompat ke Angka Cantik** | `296` dekat `300`: hitung `529 − 300 = 229`, lalu kembalikan kelebihannya (`+ 4`). |
 | Perkalian dasar (`×2, ×4, ×5, ×9, ×10`) | **Trik Perkalian Cerdas** | `×9` = `×10 − angka asal`; `×5` = `×10 ÷ 2`; `×4` = gandakan dua kali. |
 | Perkalian 2 digit (`14 × 6`) | **Sifat Distributif** | Pecah `(10 × 6) + (4 × 6) = 60 + 24`. |
+| Pembagian lanjut (`108 ÷ 6`, `96 ÷ 6`) | **Dekomposisi Kelipatan 10 Terdekat** | Pecah mundur `108 = 120 − 12` (`20 − (12÷6)`) atau pecah maju `96 = 60 + 36` (`10 + (36÷6)`); plus trik `÷4` (bagi 2 dua kali) & `÷5` (`×2 ÷ 10`). |
 | Persentase (`10%, 15%, 20%, 25%, 50%, 75%`) | **Benchmark Percentages** | `50%` = bagi `2`; `25%` = bagi `4`; `75%` = bagi `4` lalu kali `3`; `20%` = `10% × 2`. |
 
 > Seluruh soal pengurangan dalam 20 (`Lv 3`) dijamin oleh unit test **tidak pernah meminta anak menghitung mundur lebih dari 4 langkah**.

@@ -226,6 +226,26 @@ function genCompare(rng: RandomFn, difficulty: number): MathQuestion {
   };
 }
 
+export function buildAdditionWithin20Hint(a: number, b: number): string {
+  const ans = a + b;
+  const big = Math.max(a, b);
+  const small = Math.min(a, b);
+  if (a === b) {
+    return `Angka kembar! Cukup gandakan ${a} (${a} + ${a}).`;
+  }
+  if (big === 10) {
+    return `10 ditambah ${small} langsung menjadi belasan (1 puluhan + ${small} satuan).`;
+  }
+  if (big < 10 && ans > 10) {
+    const need = 10 - big;
+    return `Genapkan ke 10: ambil ${need} dari ${small} agar ${big} jadi 10, lalu tambah sisanya (${small - need}).`;
+  }
+  if (big >= 10) {
+    return `Simpan 10-nya, jumlahkan satuannya dulu (${big - 10} + ${small}), lalu gabung dengan 10.`;
+  }
+  return `Mulai dari angka lebih besar (${big}), lalu hitung maju ${small} langkah.`;
+}
+
 export function buildSubtractionWithin20Hint(a: number, b: number): string {
   const ans = a - b;
   if (a > 10 && a < 20 && b < 10 && ans >= 10) {
@@ -251,6 +271,9 @@ export function buildSubtractionWithin20Hint(a: number, b: number): string {
     const rest = b - toTen;
     return `Turunkan ke 10 dulu: ${a} − ${toTen} = 10, lalu kurangi sisanya (${rest}) lagi dari 10.`;
   }
+  if (a === 20 && b < 10) {
+    return `Pecah 20 = 10 + 10. Hitung 10 − ${b} dulu, lalu tambahkan dengan 10 satunya!`;
+  }
   return `Kurangkan 10 dulu (${a} − 10 = ${a - 10}), lalu kurangi sisanya (${b - 10}) lagi.`;
 }
 
@@ -260,9 +283,18 @@ export function buildCompensationAddHint(a: number, b: number): string {
     const other = near === b ? a : b;
     const rounded = Math.ceil(near / 10) * 10;
     const diff = rounded - near;
-    return `Trik cepat: ${near} dekat dengan ${rounded}! Hitung ${other} + ${rounded} dulu, lalu kurangi ${diff}.`;
+    return `Trik cepat: ${near} dekat dengan ${rounded}! Hitung ${other} + ${rounded} = ${other + rounded}, lalu kurangi ${diff}.`;
   }
-  return `Jumlahkan satuannya (${a % 10} + ${b % 10}), simpan 1 puluhan jika lebih dari 9, lalu jumlahkan puluhannya.`;
+  const aT = Math.floor(a / 10) * 10;
+  const bT = Math.floor(b / 10) * 10;
+  const aO = a % 10;
+  const bO = b % 10;
+  const tensSum = aT + bT;
+  const onesSum = aO + bO;
+  if (aO === 0 || bO === 0) {
+    return `Jumlahkan puluhannya dulu (${aT} + ${bT} = ${tensSum}), lalu gabung dengan satuannya (${onesSum}).`;
+  }
+  return `Pecah angka: puluhan (${aT} + ${bT} = ${tensSum}) dan satuan (${aO} + ${bO} = ${onesSum}). Tinggal gabungkan ${tensSum} + ${onesSum}!`;
 }
 
 export function buildCompensationSubHint(a: number, b: number): string {
@@ -338,21 +370,76 @@ export function buildThreeDigitSubHint(a: number, b: number): string {
   const aRest = a % 100;
   const bRest = b % 100;
   if (bH > 0 && aRest >= bRest) {
+    if (aH === bH) {
+      return `Ratusannya sama (${aH} − ${bH} = 0), jadi cukup hitung sisanya: ${aRest} − ${bRest}!`;
+    }
     return `Pisahkan ratusan & sisanya: ${aH} − ${bH} = ${aH - bH}, lalu ${aRest} − ${bRest}. Gabungkan hasilnya!`;
   }
-  // Strategy 4: Simple 2-step reduction
+  // Strategy 4: Simple 2-step reduction (non-spoiler for exact hundreds/tens)
   if (bH > 0) {
-    return `Kurangi ratusannya dulu: ${a} − ${bH} = ${a - bH}${bRest > 0 ? `, lalu kurangi sisanya (${bRest})` : ''}.`;
+    if (bRest === 0) {
+      return `Angka ratusan bulat! Cukup kurangi ratusannya (${Math.floor(a / 100)} − ${Math.floor(b / 100)} ratusan), angka belakangnya (${aRest}) tetap.`;
+    }
+    return `Kurangi ratusannya dulu: ${a} − ${bH} = ${a - bH}, lalu kurangi sisanya (${bRest}).`;
   }
   const bT = Math.floor(b / 10) * 10;
   const bO = b % 10;
-  return `Kurangi puluhannya dulu: ${a} − ${bT} = ${a - bT}${bO > 0 ? `, lalu kurangi ${bO}` : ''}.`;
+  if (bO === 0) {
+    return `Angka puluhan bulat! Kurangi puluhannya (${Math.floor(a / 10)} − ${Math.floor(b / 10)} puluhan), satuannya (${a % 10}) tetap.`;
+  }
+  return `Kurangi puluhannya dulu: ${a} − ${bT} = ${a - bT}, lalu kurangi ${bO}.`;
+}
+
+export function buildDivisionHint(dividend: number, divisor: number): string {
+  const quotient = dividend / divisor;
+
+  if (divisor === 10) {
+    return `Trik ÷10: cukup hilangkan satu angka 0 di belakang ${dividend}.`;
+  }
+
+  if (quotient <= 10) {
+    if (divisor === 5) {
+      return `Trik ÷5: kalikan ${dividend} dengan 2 dulu (${dividend * 2}), lalu bagi 10.`;
+    }
+    if (divisor === 4) {
+      return `Trik ÷4: bagi 2 dua kali (${dividend} ÷ 2 = ${dividend / 2}, lalu bagi 2 lagi).`;
+    }
+    if (divisor === 2) {
+      return `Trik ÷2: ambil setengah dari ${dividend}.`;
+    }
+    return `Pikirkan kebalikannya: ${divisor} × berapa supaya hasilnya ${dividend}?`;
+  }
+
+  // Olympiad mental division for quotient > 10: decompose around nearest friendly 10× multiple
+  if (quotient % 10 === 0) {
+    return `Bagi angka depannya dulu (${dividend / 10} ÷ ${divisor}), lalu tambahkan angka 0 di belakangnya.`;
+  }
+
+  const lowerTenMult = Math.floor(quotient / 10) * 10;
+  const upperTenMult = lowerTenMult + 10;
+  const upDist = upperTenMult - quotient;
+
+  // Backward decomposition ("Angka Cantik") when very close to upper multiple of 10×divisor (e.g. 108 ÷ 6 = (120 − 12) ÷ 6)
+  if (upDist <= 3) {
+    const upperPart = upperTenMult * divisor;
+    const diffPart = upperPart - dividend;
+    return `Trik angka cantik: pecah ${dividend} = ${upperPart} − ${diffPart}. Hitung ${upperPart} ÷ ${divisor} = ${upperTenMult}, lalu kurangi hasil ${diffPart} ÷ ${divisor}!`;
+  }
+
+  // Forward decomposition around lower multiple of 10×divisor (e.g. 96 ÷ 6 = (60 + 36) ÷ 6)
+  const basePart = lowerTenMult * divisor;
+  const remPart = dividend - basePart;
+  return `Trik pecah angka: ${dividend} = ${basePart} + ${remPart}. Hitung ${basePart} ÷ ${divisor} = ${lowerTenMult}, lalu tambahkan hasil ${remPart} ÷ ${divisor}!`;
 }
 
 export function buildBasicMultiplicationHint(a: number, b: number): string {
   if (a === 10 || b === 10) {
     const other = a === 10 ? b : a;
     return `Trik ×10: cukup tambahkan angka 0 di belakang ${other}.`;
+  }
+  if (a === 2 || b === 2) {
+    const other = a === 2 ? b : a;
+    return `Trik ×2: cukup gandakan angkanya (${other} + ${other}).`;
   }
   if (a === 9 || b === 9) {
     const other = a === 9 ? b : a;
@@ -366,9 +453,9 @@ export function buildBasicMultiplicationHint(a: number, b: number): string {
     const other = a === 4 ? b : a;
     return `Trik ×4: gandakan ${other} dua kali (${other} × 2 = ${other * 2}, lalu kalikan 2 lagi).`;
   }
-  if (a === 2 || b === 2) {
-    const other = a === 2 ? b : a;
-    return `Trik ×2: cukup gandakan angkanya (${other} + ${other}).`;
+  if (a === 3 || b === 3) {
+    const other = a === 3 ? b : a;
+    return `Trik ×3: gandakan ${other} dulu (${other} × 2 = ${other * 2}), lalu tambah ${other} sekali lagi.`;
   }
   const big = Math.max(a, b);
   const small = Math.min(a, b);
@@ -395,7 +482,10 @@ function genAddition(rng: RandomFn, difficulty: number): MathQuestion {
       visualAid: { kind: 'combine_items', item, left: a, right: b, operator: '+' },
       choices: buildNumericChoices(rng, ans, { count: difficulty === 1 ? 3 : 4, minVal: 1 }),
       correctAnswer: String(ans),
-      hint: `Mulai dari angka lebih besar (${big}), lalu hitung maju ${small} langkah.`,
+      hint:
+        a === b
+          ? `Angka kembar! Cukup gandakan ${a} (${a} + ${a}).`
+          : `Mulai dari angka lebih besar (${big}), lalu hitung maju ${small} langkah.`,
       speechText: `Berapa hasil ${a} ditambah ${b}?`,
     };
   }
@@ -422,17 +512,6 @@ function genAddition(rng: RandomFn, difficulty: number): MathQuestion {
     const a = randInt(rng, 4, 12);
     const b = randInt(rng, 2, 8);
     const ans = a + b;
-    const big = Math.max(a, b);
-    const small = Math.min(a, b);
-    let addHint: string;
-    if (big < 10 && ans > 10) {
-      const need = 10 - big;
-      addHint = `Genapkan ke 10: ambil ${need} dari ${small} agar ${big} jadi 10, lalu tambah sisanya (${small - need}).`;
-    } else if (big >= 10) {
-      addHint = `Simpan 10-nya, jumlahkan satuannya dulu (${big - 10} + ${small}), lalu gabung dengan 10.`;
-    } else {
-      addHint = `Mulai dari angka lebih besar (${big}), lalu hitung maju ${small} langkah.`;
-    }
     return {
       id: nextId(),
       topic: 'addition',
@@ -440,7 +519,7 @@ function genAddition(rng: RandomFn, difficulty: number): MathQuestion {
       prompt: `${a} + ${b} = ?`,
       choices: buildNumericChoices(rng, ans, { minVal: 1 }),
       correctAnswer: String(ans),
-      hint: addHint,
+      hint: buildAdditionWithin20Hint(a, b),
       speechText: `Berapa hasil ${a} ditambah ${b}?`,
     };
   }
@@ -508,16 +587,18 @@ function genAddition(rng: RandomFn, difficulty: number): MathQuestion {
   const bTh = Math.floor(b / 1000) * 1000;
   const aRem = a % 1000;
   const bRem = b % 1000;
-  const addBigHint =
-    a % 1000 >= 850 || b % 1000 >= 850
-      ? (() => {
-          const near = b % 1000 >= 850 ? b : a;
-          const other = near === b ? a : b;
-          const rounded = Math.ceil(near / 1000) * 1000;
-          const diff = rounded - near;
-          return `Angka cantik: ${formatNumberId(near)} dekat dengan ${formatNumberId(rounded)}! Hitung ${formatNumberId(other)} + ${formatNumberId(rounded)} = ${formatNumberId(other + rounded)}, lalu kurangi ${diff}.`;
-        })()
-      : `Pecah angka: ribuan ${formatNumberId(aTh)} + ${formatNumberId(bTh)} = ${formatNumberId(aTh + bTh)}, lalu jumlahkan sisanya (${aRem} + ${bRem}) dan gabungkan.`;
+  let addBigHint: string;
+  if (a % 1000 >= 850 || b % 1000 >= 850) {
+    const near = b % 1000 >= 850 ? b : a;
+    const other = near === b ? a : b;
+    const rounded = Math.ceil(near / 1000) * 1000;
+    const diff = rounded - near;
+    addBigHint = `Angka cantik: ${formatNumberId(near)} dekat dengan ${formatNumberId(rounded)}! Hitung ${formatNumberId(other)} + ${formatNumberId(rounded)} = ${formatNumberId(other + rounded)}, lalu kurangi ${diff}.`;
+  } else if (bTh === 0) {
+    addBigHint = `Simpan ribuannya (${formatNumberId(aTh)}), cukup jumlahkan sisanya (${aRem} + ${bRem}) lalu gabungkan.`;
+  } else {
+    addBigHint = `Pecah angka: ribuan ${formatNumberId(aTh)} + ${formatNumberId(bTh)} = ${formatNumberId(aTh + bTh)}, lalu jumlahkan sisanya (${aRem} + ${bRem}) dan gabungkan.`;
+  }
   return {
     id: nextId(),
     topic: 'addition',
@@ -631,7 +712,7 @@ function genSubtraction(rng: RandomFn, difficulty: number): MathQuestion {
     };
   }
 
-  // Level 8+: 4-digit (ribuan)
+  // Level 8+: 4-digit (ribuan) — non-spoiler even when b is a round thousand or round hundred
   const a = randInt(rng, 120, 480) * 10;
   const b = randInt(rng, 25, Math.floor(a / 10) - 20) * 10;
   const ans = a - b;
@@ -640,12 +721,18 @@ function genSubtraction(rng: RandomFn, difficulty: number): MathQuestion {
   const bH = Math.floor(b / 100) * 100;
   const bT = b % 100;
   const roundedTh = Math.ceil(b / 1000) * 1000;
-  const subBigHint =
-    bRem >= 850 && a >= roundedTh
-      ? `Angka cantik: ${formatNumberId(b)} dekat dengan ${formatNumberId(roundedTh)}! Hitung ${formatNumberId(a)} − ${formatNumberId(roundedTh)} = ${formatNumberId(a - roundedTh)}, lalu tambah ${roundedTh - b}.`
-      : bTh > 0
-        ? `Kurangi bertahap: ${formatNumberId(a)} − ${formatNumberId(bTh)} = ${formatNumberId(a - bTh)}${bRem > 0 ? `, lalu kurangi sisanya (${bRem})` : ''}.`
-        : `Kurangi bertahap: ${formatNumberId(a)} − ${bH} = ${formatNumberId(a - bH)}${bT > 0 ? `, lalu kurangi ${bT}` : ''}.`;
+  let subBigHint: string;
+  if (bRem >= 850 && a >= roundedTh) {
+    subBigHint = `Angka cantik: ${formatNumberId(b)} dekat dengan ${formatNumberId(roundedTh)}! Hitung ${formatNumberId(a)} − ${formatNumberId(roundedTh)} = ${formatNumberId(a - roundedTh)}, lalu tambah ${roundedTh - b}.`;
+  } else if (bTh > 0 && bRem === 0) {
+    subBigHint = `Cukup kurangi angka ribuannya saja (${Math.floor(a / 1000)} − ${Math.floor(b / 1000)} ribuan), lalu ikuti angka belakangnya (${a % 1000}).`;
+  } else if (bTh > 0) {
+    subBigHint = `Kurangi bertahap: ${formatNumberId(a)} − ${formatNumberId(bTh)} = ${formatNumberId(a - bTh)}, lalu kurangi sisanya (${bRem}).`;
+  } else if (bT === 0) {
+    subBigHint = `Angka ratusan bulat! Kurangi ratusannya (${Math.floor(a / 100)} − ${Math.floor(b / 100)} ratusan), lalu ikuti puluhannya (${a % 100}).`;
+  } else {
+    subBigHint = `Kurangi bertahap: ${formatNumberId(a)} − ${bH} = ${formatNumberId(a - bH)}, lalu kurangi ${bT}.`;
+  }
   return {
     id: nextId(),
     topic: 'subtraction',
@@ -723,8 +810,20 @@ function genMultiplication(rng: RandomFn, difficulty: number): MathQuestion {
     const a = useTwelveTable ? pick(rng, [6, 7, 8, 9, 11, 12]) : randInt(rng, 13, 19);
     const b = useTwelveTable ? randInt(rng, 4, 12) : randInt(rng, 3, 6);
     const ans = a * b;
-    const tens = Math.floor(a / 10) * 10;
-    const ones = a % 10;
+    let mulHint: string;
+    if (a === 11 || b === 11) {
+      const other = a === 11 ? b : a;
+      mulHint = `Trik ×11: hitung (${other} × 10) + ${other} = ${other * 10} + ${other}.`;
+    } else if (a === 12 || b === 12) {
+      const other = a === 12 ? b : a;
+      mulHint = `Trik ×12: pecah jadi (${other} × 10) + (${other} × 2) = ${other * 10} + ${other * 2}.`;
+    } else if (a >= 10) {
+      const tens = Math.floor(a / 10) * 10;
+      const ones = a % 10;
+      mulHint = `Pecah menjadi (${tens} × ${b}) + (${ones} × ${b}) = ${tens * b} + ${ones * b}.`;
+    } else {
+      mulHint = buildBasicMultiplicationHint(a, b);
+    }
     return {
       id: nextId(),
       topic: 'multiplication',
@@ -732,10 +831,7 @@ function genMultiplication(rng: RandomFn, difficulty: number): MathQuestion {
       prompt: `${a} × ${b} = ?`,
       choices: buildNumericChoices(rng, ans, { step: Math.min(b, 6), minVal: 12 }),
       correctAnswer: String(ans),
-      hint:
-        tens > 0
-          ? `Pecah menjadi (${tens} × ${b}) + (${ones} × ${b}) = ${tens * b} + ${ones * b}.`
-          : `Gunakan fakta perkalian ${a} × ${b}, atau pecah ${b} menjadi dua bagian lebih kecil.`,
+      hint: mulHint,
       speechText: `Berapa hasil ${a} dikali ${b}?`,
     };
   }
@@ -812,7 +908,7 @@ function genDivision(rng: RandomFn, difficulty: number): MathQuestion {
     prompt: `${dividend} ÷ ${divisor} = ?`,
     choices: buildNumericChoices(rng, quotient, { minVal: 1 }),
     correctAnswer: String(quotient),
-    hint: `Pikirkan kebalikannya: ${divisor} × berapa supaya hasilnya ${dividend}?`,
+    hint: buildDivisionHint(dividend, divisor),
     speechText: `Berapa hasil ${dividend} dibagi ${divisor}?`,
   };
 }
@@ -1018,6 +1114,16 @@ function genFraction(rng: RandomFn, difficulty: number): MathQuestion {
       : UNLIKE_FRACTION_SPECS;
   const spec = pick(rng, pool);
   const correct = `${spec.ansNum}/${spec.ansDen}`;
+  const convA = spec.aNum * (spec.ansDen / spec.aDen);
+  const convB = spec.bNum * (spec.ansDen / spec.bDen);
+  let unlikeHint: string;
+  if (spec.aDen === spec.ansDen) {
+    unlikeHint = `Samakan penyebut ke ${spec.ansDen}: ubah ${spec.bNum}/${spec.bDen} menjadi ${convB}/${spec.ansDen}, lalu hitung ${convA} ${spec.op} ${convB}!`;
+  } else if (spec.bDen === spec.ansDen) {
+    unlikeHint = `Samakan penyebut ke ${spec.ansDen}: ubah ${spec.aNum}/${spec.aDen} menjadi ${convA}/${spec.ansDen}, lalu hitung ${convA} ${spec.op} ${convB}!`;
+  } else {
+    unlikeHint = `Samakan penyebut ke ${spec.ansDen}: ${spec.aNum}/${spec.aDen} = ${convA}/${spec.ansDen} dan ${spec.bNum}/${spec.bDen} = ${convB}/${spec.ansDen}. Tinggal hitung ${convA} ${spec.op} ${convB}!`;
+  }
   return {
     id: nextId(),
     topic: 'fraction',
@@ -1026,7 +1132,7 @@ function genFraction(rng: RandomFn, difficulty: number): MathQuestion {
     subPrompt: 'Samakan penyebutnya terlebih dahulu!',
     choices: buildProperFractionChoices(rng, spec.ansNum, spec.ansDen),
     correctAnswer: correct,
-    hint: `Ubah kedua pecahan agar penyebutnya sama menjadi ${spec.ansDen}, lalu hitung pembilangnya.`,
+    hint: unlikeHint,
     speechText: `Berapa hasil ${spec.aNum} per ${spec.aDen} ${spec.op === '+' ? 'ditambah' : 'dikurangi'} ${spec.bNum} per ${spec.bDen}?`,
   };
 }
@@ -1284,6 +1390,7 @@ function genPercentDecimal(rng: RandomFn, difficulty: number): MathQuestion {
       const decFactor = pick(rng, [0.5, 1.5, 2.5]);
       const whole = pick(rng, [4, 6, 8, 10, 12]);
       const ans = Math.round(decFactor * whole);
+      const wholePart = Math.floor(decFactor);
       return {
         id: nextId(),
         topic: 'percent_decimal',
@@ -1294,8 +1401,8 @@ function genPercentDecimal(rng: RandomFn, difficulty: number): MathQuestion {
         correctAnswer: String(ans),
         hint:
           decFactor === 0.5
-            ? `Mengalikan dengan 0,5 sama artinya dengan mengambil setengah dari ${whole}.`
-            : `Pecah ${formatDecimalId(decFactor)} menjadi bilangan bulat + 0,5, lalu kalikan masing-masing dengan ${whole}.`,
+            ? `0,5 artinya setengah. Cukup bagi ${whole} dengan 2!`
+            : `Pecah ${formatDecimalId(decFactor)} = ${wholePart} + 0,5. Hitung (${wholePart} × ${whole}) = ${wholePart * whole}, lalu tambah setengah dari ${whole}!`,
         speechText: `Berapa hasil ${formatDecimalId(decFactor)} dikali ${whole}?`,
       };
     }
@@ -1304,8 +1411,10 @@ function genPercentDecimal(rng: RandomFn, difficulty: number): MathQuestion {
     const bTenths = randInt(rng, 5, 35);
     const isAdd = rng() < 0.6;
     const ansTenths = isAdd ? aTenths + bTenths : Math.max(2, aTenths - bTenths);
-    const leftVal = isAdd ? aTenths / 10 : (ansTenths + bTenths) / 10;
-    const rightVal = bTenths / 10;
+    const leftInt = isAdd ? aTenths : ansTenths + bTenths;
+    const rightInt = bTenths;
+    const leftVal = leftInt / 10;
+    const rightVal = rightInt / 10;
     const ans = ansTenths / 10;
     const op = isAdd ? '+' : '−';
 
@@ -1321,7 +1430,7 @@ function genPercentDecimal(rng: RandomFn, difficulty: number): MathQuestion {
         format: formatDecimalId,
       }),
       correctAnswer: formatDecimalId(ans),
-      hint: `Hitung angka di belakang koma terlebih dahulu, lalu angka di depan koma.`,
+      hint: `Trik lepas koma: hitung dulu seperti bilangan bulat (${leftInt} ${op} ${rightInt}), lalu pasang kembali 1 angka di belakang koma!`,
       speechText: `Berapa hasil ${formatDecimalId(leftVal)} ${isAdd ? 'ditambah' : 'dikurangi'} ${formatDecimalId(rightVal)}?`,
     };
   }
@@ -1336,6 +1445,8 @@ function genPercentDecimal(rng: RandomFn, difficulty: number): MathQuestion {
     ).slice(0, 3);
     const choices = shuffle(rng, [target.percent, ...distractorPool]);
 
+    const [fNum, fDen] = target.fraction.split('/').map(Number);
+    const perUnitPct = Math.round(100 / fDen);
     return {
       id: nextId(),
       topic: 'percent_decimal',
@@ -1347,8 +1458,10 @@ function genPercentDecimal(rng: RandomFn, difficulty: number): MathQuestion {
       choices,
       correctAnswer: target.percent,
       hint: askFromFraction
-        ? `Ubah penyebut pecahan ${target.fraction} menjadi per 100 (atau kalikan dengan 100%).`
-        : `Kalikan bilangan desimal ${target.decimal} dengan 100 untuk mendapat nilai persen.`,
+        ? fNum === 1
+          ? `Cukup bagi 100% dengan penyebutnya: 100% ÷ ${fDen}!`
+          : `100% ÷ ${fDen} = ${perUnitPct}%, lalu kalikan dengan pembilang ${fNum} (${fNum} × ${perUnitPct}%)!`
+        : `Geser koma 2 langkah ke kanan (${target.decimal} × 100) untuk mengubah ke persen!`,
       speechText: askFromFraction
         ? `Berapa persen nilai dari pecahan ${target.fraction}?`
         : `Berapa persen nilai dari desimal ${target.decimal}?`,
@@ -1391,7 +1504,7 @@ function genWordProblem(rng: RandomFn, difficulty: number): MathQuestion {
         prompt: `Pesawat mengumpulkan ${a} bintang emas lalu menemukan ${b} bintang lagi. Berapa semua bintangnya?`,
         choices: buildNumericChoices(rng, ans, { minVal: 1 }),
         correctAnswer: String(ans),
-        hint: `Karena mendapat bintang lagi, jumlahkan ${a} + ${b}.`,
+        hint: `Jumlahkan ${a} + ${b}. ${buildAdditionWithin20Hint(a, b)}`,
         speechText: `Pesawat mengumpulkan ${a} bintang emas lalu menemukan ${b} bintang lagi. Berapa semua bintangnya?`,
       };
     }
@@ -1406,7 +1519,7 @@ function genWordProblem(rng: RandomFn, difficulty: number): MathQuestion {
       prompt: `Di hanggar ada ${a} roket. Sebanyak ${b} roket sudah dipakai terbang. Berapa sisa roket di hanggar?`,
       choices: buildNumericChoices(rng, ans, { minVal: 0 }),
       correctAnswer: String(ans),
-      hint: `Karena sebagian sudah dipakai, kurangkan ${a} dengan ${b}.`,
+      hint: `Hitung ${a} − ${b}. ${buildSubtractionWithin20Hint(a, b)}`,
       speechText: `Di hanggar ada ${a} roket. Sebanyak ${b} roket sudah dipakai terbang. Berapa sisa roket di hanggar?`,
     };
   }
@@ -1424,15 +1537,19 @@ function genWordProblem(rng: RandomFn, difficulty: number): MathQuestion {
         prompt: `Ada ${bags} kotak baterai, tiap kotak berisi ${perBag} baterai. Berapa total baterai semuanya?`,
         choices: buildNumericChoices(rng, ans, { minVal: 2, step: perBag === 10 ? 5 : 1 }),
         correctAnswer: String(ans),
-        hint: `Ada ${bags} kelompok berisi ${perBag}, jadi hitung ${bags} × ${perBag}.`,
+        hint: `Hitung ${bags} × ${perBag}. ${buildBasicMultiplicationHint(bags, perBag)}`,
         speechText: `Ada ${bags} kotak baterai, tiap kotak berisi ${perBag} baterai. Berapa total baterai semuanya?`,
       };
     }
 
     const isAdd = rng() < 0.5;
     if (isAdd) {
-      const a = randInt(rng, 15, 45);
-      const b = randInt(rng, 10, 32);
+      const a =
+        difficulty === 4 ? randInt(rng, 1, 5) * 10 + randInt(rng, 1, 5) : randInt(rng, 15, 45);
+      const b =
+        difficulty === 4
+          ? randInt(rng, 1, 3) * 10 + randInt(rng, 1, 9 - (a % 10))
+          : randInt(rng, 10, 32);
       const ans = a + b;
       return {
         id: nextId(),
@@ -1441,14 +1558,30 @@ function genWordProblem(rng: RandomFn, difficulty: number): MathQuestion {
         prompt: `Pada misi pagi terkumpul ${a} bintang, lalu misi siang ${b} bintang. Berapa jumlah bintang hari ini?`,
         choices: buildNumericChoices(rng, ans, { minVal: 10 }),
         correctAnswer: String(ans),
-        hint: `Gabungkan bintang misi pagi dan siang: ${a} + ${b}.`,
+        hint: `Hitung ${a} + ${b}. ${buildCompensationAddHint(a, b)}`,
         speechText: `Pada misi pagi terkumpul ${a} bintang, lalu misi siang ${b} bintang. Berapa jumlah bintang hari ini?`,
       };
     }
 
-    const a = randInt(rng, 35, 85);
-    const b = randInt(rng, 12, a - 10);
+    let a: number;
+    let b: number;
+    if (difficulty === 4) {
+      // Match Lv 4 no-borrowing subtraction progression
+      const aTens = randInt(rng, 3, 8);
+      const bTens = randInt(rng, 1, aTens - 1);
+      const aOnes = randInt(rng, 3, 9);
+      const bOnes = randInt(rng, 1, aOnes);
+      a = aTens * 10 + aOnes;
+      b = bTens * 10 + bOnes;
+    } else {
+      a = randInt(rng, 35, 85);
+      b = randInt(rng, 12, a - 10);
+    }
     const ans = a - b;
+    const subStepHint =
+      a % 10 >= b % 10
+        ? `Kurangkan puluhannya (${Math.floor(a / 10) * 10} − ${Math.floor(b / 10) * 10}) dan satuannya (${a % 10} − ${b % 10}).`
+        : buildCompensationSubHint(a, b);
     return {
       id: nextId(),
       topic: 'word_problem',
@@ -1456,7 +1589,7 @@ function genWordProblem(rng: RandomFn, difficulty: number): MathQuestion {
       prompt: `Tangki pesawat terisi ${a} liter bahan bakar. Setelah terbang terpakai ${b} liter. Berapa sisanya?`,
       choices: buildNumericChoices(rng, ans, { minVal: 1 }),
       correctAnswer: String(ans),
-      hint: `Cari sisa bahan bakar dengan menghitung ${a} − ${b}.`,
+      hint: `Hitung ${a} − ${b}. ${subStepHint}`,
       speechText: `Tangki pesawat terisi ${a} liter bahan bakar. Setelah terbang terpakai ${b} liter. Berapa sisanya?`,
     };
   }

@@ -3,6 +3,7 @@ import {
   buildBasicMultiplicationHint,
   buildCompensationAddHint,
   buildCompensationSubHint,
+  buildDivisionHint,
   buildSubtractionWithin20Hint,
   buildThreeDigitAddHint,
   buildThreeDigitSubHint,
@@ -51,6 +52,10 @@ describe('International-Aligned Math Generator (Level 1–12)', () => {
           expect(q.prompt).not.toContain('NaN');
           expect(q.correctAnswer).not.toContain('NaN');
           expect(q.correctAnswer).not.toContain('Infinity');
+          expect(q.hint).not.toContain(`= ${q.correctAnswer}.`);
+          if (level <= 10) {
+            expect(q.hint).not.toContain('(-');
+          }
         }
       }
     }
@@ -191,10 +196,15 @@ describe('International-Aligned Math Generator (Level 1–12)', () => {
     expect(buildSubtractionWithin20Hint(12, 3)).toContain('Hitung mundur 3');
     expect(buildSubtractionWithin20Hint(18, 5)).toContain('8 − 5');
     for (let a = 8; a <= 20; a += 1) {
-      for (let b = 5; b < a; b += 1) {
-        expect(buildSubtractionWithin20Hint(a, b)).not.toContain('Hitung mundur');
+      for (let b = 2; b < a; b += 1) {
+        const hint = buildSubtractionWithin20Hint(a, b);
+        expect(hint).not.toContain('(-');
+        if (b >= 5) {
+          expect(hint).not.toContain('Hitung mundur');
+        }
       }
     }
+    expect(buildSubtractionWithin20Hint(20, 8)).toContain('10 − 8');
 
     expect(buildCompensationAddHint(46, 29)).toContain('dekat dengan 30');
     expect(buildCompensationSubHint(73, 19)).toContain('dekat dengan 20');
@@ -208,5 +218,25 @@ describe('International-Aligned Math Generator (Level 1–12)', () => {
     expect(buildBasicMultiplicationHint(9, 7)).toContain('70');
     expect(buildBasicMultiplicationHint(5, 8)).toContain('bagi 2');
     expect(buildBasicMultiplicationHint(4, 7)).toContain('gandakan 7 dua kali');
+
+    // Olympiad mental division decomposition hints (forward, backward, and ÷4 / ÷5 shortcuts)
+    expect(buildDivisionHint(108, 6)).toContain('120 − 12');
+    expect(buildDivisionHint(108, 6)).toContain('120 ÷ 6 = 20');
+    expect(buildDivisionHint(108, 6)).not.toContain('18');
+    expect(buildDivisionHint(96, 6)).toContain('60 + 36');
+    expect(buildDivisionHint(96, 6)).toContain('60 ÷ 6 = 10');
+    expect(buildDivisionHint(96, 6)).not.toContain('16');
+    expect(buildDivisionHint(168, 12)).toContain('120 + 48');
+    expect(buildDivisionHint(45, 5)).toContain('90');
+    expect(buildDivisionHint(36, 4)).toContain('18');
+    // Ensure Level 8 round subtraction hints never spoil the final answer
+    for (let i = 0; i < 60; i += 1) {
+      const s8 = generateQuestion(8, 'subtraction', rng);
+      expect(s8.hint).not.toContain(`= ${s8.correctAnswer}.`);
+    }
+
+    // Ensure Level 9-12 unlike-denominator fraction hints show concrete equivalent numerator conversion
+    const f9 = generateQuestion(9, 'fraction', rng);
+    expect(f9.hint).toContain('Samakan penyebut ke');
   });
 });
