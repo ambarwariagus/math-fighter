@@ -54,6 +54,6 @@ describe('Star Rewards (Pilot Ranks, Unlockable Ships & Star Power)', () => {
     expect(getStarPowerProgress(0).progressPct).toBe(0);
     expect(getStarPowerProgress(STAR_POWER_STEP_SCORE / 2).progressPct).toBe(50);
     expect(getStarPowerProgress(STAR_POWER_STEP_SCORE).progressPct).toBe(0);
-    expect(getStarPowerProgress(STAR_POWER_STEP_SCORE + 125).progressPct).toBe(50);
+    expect(getStarPowerProgress(STAR_POWER_STEP_SCORE + STAR_POWER_STEP_SCORE / 2).progressPct).toBe(50);
   });
 });

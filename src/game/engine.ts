@@ -5,6 +5,7 @@ import {
   BULLET_SPEED,
   FIRE_COOLDOWN_SEC,
   getFuelDrainRate,
+  HUD_SAFE_TOP_Y,
   INVULNERABLE_DURATION_SEC,
   MAX_AMMO,
   MAX_FUEL,
@@ -18,7 +19,12 @@ import {
   VIRTUAL_WIDTH,
 } from './constants';
 import { GameInputController } from './input';
-import { getBossHpForSector, getSectorTheme, pickEnemyKindForSector } from './missionDirector';
+import {
+  getBossHpForSector,
+  getEnemyCombatProfile,
+  getSectorTheme,
+  pickEnemyKindForSector,
+} from './missionDirector';
 import { GameRenderer } from './renderer';
 import { advanceSkyPhase, sampleSkyPalette } from './skyTransition';
 import {
@@ -30,6 +36,8 @@ import type {
   BackgroundLayerItem,
   Bullet,
   Enemy,
+  EnemyBehavior,
+  EnemyBullet,
   FloatingText,
   GameConfig,
   HudSnapshot,
@@ -57,6 +65,7 @@ export class MathFighterEngine {
   private theme: SectorTheme;
   private player: PlayerShip;
   private bullets: Bullet[] = [];
+  private enemyBullets: EnemyBullet[] = [];
   private enemies: Enemy[] = [];
   private pickups: StarPickup[] = [];
   private particles: Particle[] = [];
@@ -74,6 +83,7 @@ export class MathFighterEngine {
   private spawnTimer = 0.8;
   private ammoDepletionDelay = -1;
   private timeSec = 0;
+  private shakeTimer = 0;
   private currentSkyPhase = 0;
   private hudEmitTimer = 0;
 
@@ -115,6 +125,7 @@ export class MathFighterEngine {
       fireCooldown: 0,
       invulnerableTimer: 0,
       doubleLaserTimer: 0,
+      magnetTimer: 0,
       thrusterPhase: 0,
     };
   }
@@ -166,10 +177,12 @@ export class MathFighterEngine {
     this.theme = getSectorTheme(1, this.config.gradePreset);
     this.player = this.createInitialPlayer();
     this.bullets = [];
+    this.enemyBullets = [];
     this.enemies = [];
     this.pickups = [];
     this.particles = [];
     this.floatingTexts = [];
+    this.shakeTimer = 0;
     this.preflightMode = true;
     this.paused = true;
     this.input.setActive(false);
@@ -195,6 +208,7 @@ export class MathFighterEngine {
   refillFuel(amount: number): void {
     this.player.fuel = Math.min(MAX_FUEL, this.player.fuel + amount);
     this.player.invulnerableTimer = Math.max(this.player.invulnerableTimer, INVULNERABLE_DURATION_SEC);
+    this.enemyBullets = [];
     this.spawnBurst(this.player.x, this.player.y, '#fb923c', 14, 'star');
     this.addFloatingText(this.player.x, this.player.y - 34, '⛽ Bahan Bakar Penuh!', '#fdba74');
     this.emitHud();
@@ -204,6 +218,7 @@ export class MathFighterEngine {
     this.player.ammo = Math.min(MAX_AMMO, this.player.ammo + amount);
     this.ammoDepletionDelay = -1;
     this.player.invulnerableTimer = Math.max(this.player.invulnerableTimer, INVULNERABLE_DURATION_SEC);
+    this.enemyBullets = [];
     this.spawnBurst(this.player.x, this.player.y, '#38bdf8', 14, 'star');
     this.addFloatingText(this.player.x, this.player.y - 34, '⚡ Amunisi Penuh!', '#7dd3fc');
     this.emitHud();
@@ -212,6 +227,7 @@ export class MathFighterEngine {
   repairShield(): void {
     this.player.shield = MAX_SHIELD;
     this.player.invulnerableTimer = INVULNERABLE_DURATION_SEC * 1.4;
+    this.enemyBullets = [];
     // Gently push nearby enemies away so resuming feels fair
     for (const e of this.enemies) {
       if (e.y > VIRTUAL_HEIGHT * 0.55) {
@@ -365,8 +381,14 @@ export class MathFighterEngine {
     if (this.player.doubleLaserTimer > 0) {
       this.player.doubleLaserTimer = Math.max(0, this.player.doubleLaserTimer - dt);
     }
+    if (this.player.magnetTimer > 0) {
+      this.player.magnetTimer = Math.max(0, this.player.magnetTimer - dt);
+    }
     if (this.player.fireCooldown > 0) {
       this.player.fireCooldown = Math.max(0, this.player.fireCooldown - dt);
+    }
+    if (this.shakeTimer > 0) {
+      this.shakeTimer = Math.max(0, this.shakeTimer - dt);
     }
 
     // 2. Research-aligned fuel consumption scaled by grade preset
@@ -422,7 +444,8 @@ export class MathFighterEngine {
       }
     }
 
-    // 6. Update enemies & collisions
+    // 6. Update enemies, telegraphed enemy fire, & collisions
+    const combat = getEnemyCombatProfile(this.sector, this.config.gradePreset);
     for (let i = this.enemies.length - 1; i >= 0; i -= 1) {
       const e = this.enemies[i];
       if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
@@ -431,7 +454,14 @@ export class MathFighterEngine {
         if (e.y < BOSS_HOVER_Y) {
           e.y += 115 * dt;
         } else {
-          e.x += e.vx * dt;
+          const isPhase2 = e.hp <= Math.ceil(e.maxHp / 2);
+          if (isPhase2 && !e.phase2Announced) {
+            e.phase2Announced = true;
+            this.spawnBurst(e.x, e.y, '#fb923c', 16, 'star');
+            this.addFloatingText(e.x, e.y - 34, '⚡ Bos Fase 2!', '#fdba74');
+          }
+          const phaseSpeedScale = isPhase2 ? 1.18 : 1;
+          e.x += e.vx * phaseSpeedScale * dt;
           if (e.x < 78) {
             e.x = 78;
             e.vx = Math.abs(e.vx);
@@ -439,11 +469,58 @@ export class MathFighterEngine {
             e.x = VIRTUAL_WIDTH - 78;
             e.vx = -Math.abs(e.vx);
           }
+
+          // Telegraphed Boss Energy Orbs (respects fair-play bullet cap)
+          if (e.chargeTimer > 0) {
+            e.chargeTimer -= dt;
+            if (e.chargeTimer <= 0) {
+              const shotCount = isPhase2
+                ? combat.bossShotCountPhase2
+                : combat.bossShotCountPhase1;
+              this.fireEnemyOrbSpread(e.x, e.y + 30, shotCount, combat.enemyBulletSpeed, combat.maxActiveEnemyBullets);
+              e.fireCooldown = combat.bossFireIntervalSec * (isPhase2 ? 0.88 : 1);
+            }
+          } else {
+            e.fireCooldown -= dt;
+            if (e.fireCooldown <= 0 && this.enemyBullets.length < combat.maxActiveEnemyBullets) {
+              e.chargeTimer = combat.telegraphDurationSec;
+            }
+          }
         }
       } else {
         e.y += e.vy * dt;
-        e.x += Math.sin(this.timeSec * 2.5 + e.wobblePhase) * e.wobbleAmp * dt;
+        if (e.behavior === 'seeker') {
+          // Gentle horizontal tracking toward player ship (encourages active dodging)
+          const dx = this.player.x - e.x;
+          const steerSpeed = this.config.gradePreset === 'tk' ? 52 : this.config.gradePreset === 'sd12' ? 66 : 78;
+          e.x += Math.max(-steerSpeed, Math.min(steerSpeed, dx * 1.4)) * dt;
+        } else if (e.behavior === 'fragment') {
+          e.x += e.vx * dt;
+        } else {
+          e.x += Math.sin(this.timeSec * 2.5 + e.wobblePhase) * e.wobbleAmp * dt;
+        }
         e.x = Math.max(e.radius + 10, Math.min(VIRTUAL_WIDTH - e.radius - 10, e.x));
+
+        // UFO telegraphed plasma shots starting Sector 4+
+        if (
+          e.kind === 'ufo' &&
+          combat.ufoCanShoot &&
+          e.y > HUD_SAFE_TOP_Y + 8 &&
+          e.y < VIRTUAL_HEIGHT * 0.54
+        ) {
+          if (e.chargeTimer > 0) {
+            e.chargeTimer -= dt;
+            if (e.chargeTimer <= 0) {
+              this.fireEnemyOrbSpread(e.x, e.y + 20, 1, combat.enemyBulletSpeed * 0.92, combat.maxActiveEnemyBullets);
+              e.fireCooldown = combat.ufoFireIntervalSec;
+            }
+          } else {
+            e.fireCooldown -= dt;
+            if (e.fireCooldown <= 0 && this.enemyBullets.length < combat.maxActiveEnemyBullets) {
+              e.chargeTimer = combat.telegraphDurationSec;
+            }
+          }
+        }
       }
 
       // Remove non-boss enemies that flew past bottom
@@ -474,32 +551,47 @@ export class MathFighterEngine {
       // Enemy vs Player collision
       const playerDist = Math.hypot(this.player.x - e.x, this.player.y - e.y);
       if (playerDist < this.player.radius + e.radius * 0.85) {
-        if (this.player.invulnerableTimer <= 0) {
-          this.player.shield = Math.max(0, this.player.shield - 1);
-          this.player.invulnerableTimer = INVULNERABLE_DURATION_SEC;
-          this.combo = 0;
-          this.sound.playShieldHit();
-          this.spawnBurst(this.player.x, this.player.y, '#fca5a5', 14, 'circle');
-          this.addFloatingText(this.player.x, this.player.y - 30, 'Perisai -1', '#fca5a5');
-
-          if (e.kind !== 'boss') {
-            this.enemies.splice(i, 1);
-          }
-
-          if (this.player.shield <= 0) {
-            this.pause();
-            this.emitHud();
-            this.callbacks.onResourceShortage('shield');
-            return;
-          }
+        if (e.kind !== 'boss' && this.player.invulnerableTimer <= 0) {
+          this.enemies.splice(i, 1);
+        }
+        if (this.damagePlayerShield()) {
+          return;
         }
       }
     }
 
-    // 7. Update pickups
+    // 6b. Update enemy energy orbs & check player collision
+    for (let i = this.enemyBullets.length - 1; i >= 0; i -= 1) {
+      const eb = this.enemyBullets[i];
+      eb.x += eb.vx * dt;
+      eb.y += eb.vy * dt;
+      eb.pulse += dt * 8;
+      if (eb.y > VIRTUAL_HEIGHT + 24 || eb.x < -24 || eb.x > VIRTUAL_WIDTH + 24) {
+        this.enemyBullets.splice(i, 1);
+        continue;
+      }
+      const d = Math.hypot(this.player.x - eb.x, this.player.y - eb.y);
+      if (d < this.player.radius * 0.78 + eb.radius) {
+        this.enemyBullets.splice(i, 1);
+        if (this.damagePlayerShield()) {
+          return;
+        }
+      }
+    }
+
+    // 7. Update pickups (with Star Magnet attraction when active)
     for (let i = this.pickups.length - 1; i >= 0; i -= 1) {
       const p = this.pickups[i];
-      p.y += p.vy * dt;
+      if (this.player.magnetTimer > 0) {
+        const dx = this.player.x - p.x;
+        const dy = this.player.y - p.y;
+        const dist = Math.max(1, Math.hypot(dx, dy));
+        const pullSpeed = 290;
+        p.x += (dx / dist) * pullSpeed * dt;
+        p.y += (dy / dist) * pullSpeed * dt;
+      } else {
+        p.y += p.vy * dt;
+      }
       if (p.y > VIRTUAL_HEIGHT + 30) {
         this.pickups.splice(i, 1);
         continue;
@@ -600,44 +692,173 @@ export class MathFighterEngine {
     }
 
     this.spawnTimer -= dt;
-    if (this.spawnTimer <= 0 && this.enemies.length < 6) {
-      this.spawnRegularEnemy();
-      this.spawnTimer = this.theme.spawnIntervalSec * (0.85 + Math.random() * 0.35);
+    const combat = getEnemyCombatProfile(this.sector, this.config.gradePreset);
+    if (this.spawnTimer <= 0 && this.enemies.length < combat.maxEnemiesOnScreen) {
+      const canSpawnPair =
+        combat.pairSpawnChance > 0 &&
+        this.enemies.length <= combat.maxEnemiesOnScreen - 2 &&
+        Math.random() < combat.pairSpawnChance;
+
+      if (canSpawnPair) {
+        const leftX = 56 + Math.random() * (VIRTUAL_WIDTH * 0.34);
+        const rightX = Math.min(VIRTUAL_WIDTH - 56, leftX + 128 + Math.random() * 96);
+        this.spawnRegularEnemy(leftX, 0);
+        this.spawnRegularEnemy(rightX, -26);
+        this.spawnTimer = this.theme.spawnIntervalSec * (1.05 + Math.random() * 0.35);
+      } else {
+        this.spawnRegularEnemy();
+        this.spawnTimer = this.theme.spawnIntervalSec * (0.85 + Math.random() * 0.35);
+      }
     }
   }
 
-  private spawnRegularEnemy(): void {
+  private damagePlayerShield(): boolean {
+    if (this.player.invulnerableTimer > 0) return false;
+    this.player.shield = Math.max(0, this.player.shield - 1);
+    this.player.invulnerableTimer = INVULNERABLE_DURATION_SEC;
+    this.combo = 0;
+    this.sound.playShieldHit();
+    this.spawnBurst(this.player.x, this.player.y, '#fca5a5', 14, 'circle');
+    this.addFloatingText(this.player.x, this.player.y - 30, 'Perisai -1', '#fca5a5');
+    this.emitHud();
+
+    if (this.player.shield <= 0) {
+      this.pause();
+      this.emitHud();
+      this.callbacks.onResourceShortage('shield');
+      return true;
+    }
+    return false;
+  }
+
+  private fireEnemyOrbSpread(
+    x: number,
+    y: number,
+    shotCount: number,
+    speed: number,
+    maxActive: number
+  ): void {
+    const velocities: Array<[number, number]> =
+      shotCount >= 3
+        ? [
+            [-82, speed * 0.94],
+            [0, speed],
+            [82, speed * 0.94],
+          ]
+        : shotCount === 2
+          ? [
+              [-54, speed * 0.96],
+              [54, speed * 0.96],
+            ]
+          : [[0, speed]];
+
+    for (const [vx, vy] of velocities) {
+      if (this.enemyBullets.length >= maxActive) break;
+      this.enemyBullets.push({
+        id: this.nextEntityId++,
+        x,
+        y,
+        vx,
+        vy,
+        radius: 7.5,
+        color: '#f43f5e',
+        pulse: Math.random() * Math.PI * 2,
+      });
+    }
+  }
+
+  private spawnRegularEnemy(xOverride?: number, yOffset = 0): void {
     const kind = pickEnemyKindForSector(this.sector);
+    const combat = getEnemyCombatProfile(this.sector, this.config.gradePreset);
     const speedMult = this.theme.speedMultiplier;
-    const radius = kind === 'asteroid' ? 23 : kind === 'drone' ? 21 : 24;
-    const hp = kind === 'ufo' && this.sector >= 3 ? 2 : 1;
-    const baseSpeed = kind === 'asteroid' ? 92 : kind === 'drone' ? 112 : 102;
-    const x = 44 + Math.random() * (VIRTUAL_WIDTH - 88);
+
+    let behavior: EnemyBehavior = 'standard';
+    if (kind === 'drone' && combat.seekerChance > 0 && Math.random() < combat.seekerChance) {
+      behavior = 'seeker';
+    } else if (
+      kind === 'asteroid' &&
+      combat.splitterChance > 0 &&
+      Math.random() < combat.splitterChance
+    ) {
+      behavior = 'splitter';
+    }
+
+    const isArmoredDrone =
+      kind === 'drone' &&
+      behavior === 'standard' &&
+      combat.armoredDroneChance > 0 &&
+      Math.random() < combat.armoredDroneChance;
+
+    const radius =
+      behavior === 'splitter' ? 27 : kind === 'asteroid' ? 23 : kind === 'drone' ? 21 : 24;
+    const hp =
+      behavior === 'splitter'
+        ? 3
+        : kind === 'ufo'
+          ? this.sector >= 8
+            ? 3
+            : this.sector >= 3
+              ? 2
+              : 1
+          : isArmoredDrone
+            ? 2
+            : 1;
+    const baseSpeed =
+      behavior === 'splitter' ? 76 : kind === 'asteroid' ? 92 : kind === 'drone' ? 112 : 102;
+    const x =
+      xOverride !== undefined
+        ? Math.max(44, Math.min(VIRTUAL_WIDTH - 44, xOverride))
+        : 44 + Math.random() * (VIRTUAL_WIDTH - 88);
 
     this.enemies.push({
       id: this.nextEntityId++,
       kind,
+      behavior,
       x,
-      y: -radius - 10,
+      y: -radius - 10 + yOffset,
       vx: 0,
       vy: baseSpeed * speedMult * (0.9 + Math.random() * 0.22),
       radius,
       hp,
       maxHp: hp,
-      scoreValue: kind === 'ufo' ? 30 : kind === 'drone' ? 20 : 15,
+      scoreValue:
+        behavior === 'splitter'
+          ? 18
+          : behavior === 'seeker'
+            ? 16
+            : kind === 'ufo'
+              ? hp >= 3
+                ? 24
+                : 20
+              : isArmoredDrone
+                ? 15
+                : kind === 'drone'
+                  ? 12
+                  : 8,
       wobblePhase: Math.random() * Math.PI * 2,
       wobbleAmp: kind === 'asteroid' ? 14 : kind === 'drone' ? 42 : 70,
-      hue: kind === 'asteroid' ? 28 + Math.random() * 20 : Math.floor(Math.random() * 360),
+      hue:
+        behavior === 'seeker'
+          ? 32
+          : isArmoredDrone
+            ? 205
+            : kind === 'asteroid'
+              ? 28 + Math.random() * 20
+              : Math.floor(Math.random() * 360),
       hitFlash: 0,
+      fireCooldown: kind === 'ufo' && combat.ufoCanShoot ? 1.1 + Math.random() * 0.9 : 99,
+      chargeTimer: 0,
     });
   }
 
   private spawnBoss(): void {
     this.bossSpawned = true;
     const hp = getBossHpForSector(this.sector, this.config.gradePreset);
+    const combat = getEnemyCombatProfile(this.sector, this.config.gradePreset);
     this.enemies.push({
       id: this.nextEntityId++,
       kind: 'boss',
+      behavior: 'standard',
       x: VIRTUAL_WIDTH / 2,
       y: -60,
       vx: 95 * this.theme.speedMultiplier,
@@ -645,11 +866,14 @@ export class MathFighterEngine {
       radius: 44,
       hp,
       maxHp: hp,
-      scoreValue: 150,
+      scoreValue: 100,
       wobblePhase: 0,
       wobbleAmp: 0,
       hue: 350,
       hitFlash: 0,
+      fireCooldown: Math.max(1.2, combat.bossFireIntervalSec * 0.65),
+      chargeTimer: 0,
+      phase2Announced: false,
     });
     this.addFloatingText(VIRTUAL_WIDTH / 2, BOSS_HOVER_Y + 75, '✨ Mini-Boss Muncul! ✨', '#fde047');
   }
@@ -657,7 +881,7 @@ export class MathFighterEngine {
   private handleEnemyDestroyed(enemy: Enemy, index: number): void {
     this.enemies.splice(index, 1);
     this.combo += 1;
-    const comboBonus = Math.min(25, Math.floor(this.combo / 3) * 5);
+    const comboBonus = Math.min(12, Math.floor(this.combo / 4) * 2);
     const gained = enemy.scoreValue + comboBonus;
     this.addScore(gained);
     this.sound.playPop();
@@ -666,11 +890,66 @@ export class MathFighterEngine {
     this.spawnBurst(enemy.x, enemy.y, burstColor, enemy.kind === 'boss' ? 28 : 12, 'star');
     this.addFloatingText(enemy.x, enemy.y, `+${gained}`, '#fef08a');
 
-    // Chance to drop bonus star or mini supply
-    if (enemy.kind === 'boss' || Math.random() < 0.32) {
+    // Splitter Asteroid breaks into 2 small slow fragments drifting diagonally outward
+    if (enemy.behavior === 'splitter') {
+      for (const dir of [-1, 1]) {
+        this.enemies.push({
+          id: this.nextEntityId++,
+          kind: 'asteroid',
+          behavior: 'fragment',
+          x: Math.max(24, Math.min(VIRTUAL_WIDTH - 24, enemy.x + dir * 16)),
+          y: enemy.y,
+          vx: dir * 48,
+          vy: Math.max(85, enemy.vy * 1.15),
+          radius: 14,
+          hp: 1,
+          maxHp: 1,
+          scoreValue: 5,
+          wobblePhase: Math.random() * Math.PI * 2,
+          wobbleAmp: 0,
+          hue: enemy.hue,
+          hitFlash: 0,
+          fireCooldown: 99,
+          chargeTimer: 0,
+        });
+      }
+    }
+
+    // Chance to drop bonus star, supply, shield repair, or Star Magnet
+    if (enemy.kind === 'boss') {
+      this.enemyBullets = [];
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!prefersReducedMotion) {
+        this.shakeTimer = 0.28;
+      }
+      const bossDrop: StarPickup['kind'] =
+        this.player.shield < this.player.maxShield ? 'shield_drop' : 'magnet_drop';
+      this.pickups.push({
+        id: this.nextEntityId++,
+        x: enemy.x,
+        y: enemy.y,
+        vy: 96,
+        radius: 16,
+        kind: bossDrop,
+        pulse: 0,
+      });
+    } else if (Math.random() < (enemy.kind === 'ufo' ? 0.42 : 0.32)) {
       const roll = Math.random();
-      const kind: StarPickup['kind'] =
-        roll < 0.65 ? 'star' : roll < 0.83 ? 'fuel_drop' : 'ammo_drop';
+      let kind: StarPickup['kind'] = 'star';
+      if (roll < 0.56) {
+        kind = 'star';
+      } else if (roll < 0.72) {
+        kind = 'fuel_drop';
+      } else if (roll < 0.87) {
+        kind = 'ammo_drop';
+      } else if (roll < 0.94 && this.player.shield < this.player.maxShield) {
+        kind = 'shield_drop';
+      } else {
+        kind = 'magnet_drop';
+      }
       this.pickups.push({
         id: this.nextEntityId++,
         x: enemy.x,
@@ -684,7 +963,7 @@ export class MathFighterEngine {
 
     if (enemy.kind === 'boss') {
       this.advanceSector();
-    } else {
+    } else if (enemy.behavior !== 'fragment') {
       this.sectorDefeated += 1;
       if (this.sectorDefeated >= this.theme.enemiesToClear && !this.theme.hasBoss) {
         this.advanceSector();
@@ -698,7 +977,7 @@ export class MathFighterEngine {
     this.sectorDefeated = 0;
     this.bossSpawned = false;
     this.theme = getSectorTheme(this.sector, this.config.gradePreset);
-    this.addScore(50);
+    this.addScore(35);
     this.sound.playSectorClear();
     this.addFloatingText(
       VIRTUAL_WIDTH / 2,
@@ -712,16 +991,28 @@ export class MathFighterEngine {
   private collectPickup(p: StarPickup): void {
     this.sound.playCorrect();
     if (p.kind === 'star') {
-      this.addScore(35);
-      this.addFloatingText(p.x, p.y, '⭐ +35', '#fde047');
+      this.addScore(20);
+      this.addFloatingText(p.x, p.y, '⭐ +20', '#fde047');
     } else if (p.kind === 'fuel_drop') {
       this.player.fuel = Math.min(MAX_FUEL, this.player.fuel + 10);
       this.addFloatingText(p.x, p.y, '⛽ +10%', '#fdba74');
-    } else {
+    } else if (p.kind === 'ammo_drop') {
       this.player.ammo = Math.min(MAX_AMMO, this.player.ammo + 4);
       this.addFloatingText(p.x, p.y, '⚡ +4', '#7dd3fc');
+    } else if (p.kind === 'shield_drop') {
+      if (this.player.shield < this.player.maxShield) {
+        this.player.shield += 1;
+        this.addFloatingText(p.x, p.y, '🛡️ Perisai +1', '#86efac');
+      } else {
+        this.addScore(30);
+        this.addFloatingText(p.x, p.y, '⭐ +30', '#fde047');
+      }
+    } else {
+      this.player.magnetTimer = Math.max(this.player.magnetTimer, 6);
+      this.addFloatingText(p.x, p.y, '🧲 Magnet Bintang!', '#e9d5ff');
     }
     this.spawnBurst(p.x, p.y, '#ffffff', 8, 'star');
+    this.emitHud();
   }
 
   private spawnBurst(
@@ -772,11 +1063,13 @@ export class MathFighterEngine {
       clouds: this.clouds,
       player: this.player,
       bullets: this.bullets,
+      enemyBullets: this.enemyBullets,
       enemies: this.enemies,
       pickups: this.pickups,
       particles: this.particles,
       floatingTexts: this.floatingTexts,
       timeSec: this.timeSec,
+      shakeIntensity: this.shakeTimer > 0 ? Math.min(4, this.shakeTimer * 14) : 0,
       preflightMode: this.preflightMode,
     });
   }

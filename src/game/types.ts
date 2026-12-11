@@ -17,6 +17,7 @@ export interface PlayerShip {
   fireCooldown: number;
   invulnerableTimer: number;
   doubleLaserTimer: number;
+  magnetTimer: number;
   thrusterPhase: number;
 }
 
@@ -29,9 +30,23 @@ export interface Bullet {
   color: string;
 }
 
+export interface EnemyBullet {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  color: string;
+  pulse: number;
+}
+
+export type EnemyBehavior = 'standard' | 'seeker' | 'splitter' | 'fragment';
+
 export interface Enemy {
   id: number;
   kind: EnemyKind;
+  behavior: EnemyBehavior;
   x: number;
   y: number;
   vx: number;
@@ -44,6 +59,9 @@ export interface Enemy {
   wobbleAmp: number;
   hue: number;
   hitFlash: number;
+  fireCooldown: number;
+  chargeTimer: number;
+  phase2Announced?: boolean;
 }
 
 export interface StarPickup {
@@ -52,7 +70,7 @@ export interface StarPickup {
   y: number;
   vy: number;
   radius: number;
-  kind: 'star' | 'fuel_drop' | 'ammo_drop';
+  kind: 'star' | 'fuel_drop' | 'ammo_drop' | 'shield_drop' | 'magnet_drop';
   pulse: number;
 }
 
@@ -116,6 +134,22 @@ export interface HudSnapshot {
 }
 
 export type ResourceShortageKind = 'fuel' | 'ammo' | 'shield';
+
+export interface EnemyCombatProfile {
+  maxActiveEnemyBullets: number;
+  maxEnemiesOnScreen: number;
+  enemyBulletSpeed: number;
+  bossFireIntervalSec: number;
+  bossShotCountPhase1: number;
+  bossShotCountPhase2: number;
+  ufoCanShoot: boolean;
+  ufoFireIntervalSec: number;
+  pairSpawnChance: number;
+  armoredDroneChance: number;
+  seekerChance: number;
+  splitterChance: number;
+  telegraphDurationSec: number;
+}
 
 export interface GameConfig {
   gradePreset: GradePreset;

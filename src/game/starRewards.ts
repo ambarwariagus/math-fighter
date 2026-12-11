@@ -21,8 +21,8 @@ export interface ShipUnlockRule {
   minSector: number;
 }
 
-export const STAR_POWER_STEP_SCORE = 250;
-export const DOUBLE_LASER_DURATION_SEC = 8;
+export const STAR_POWER_STEP_SCORE = 400;
+export const DOUBLE_LASER_DURATION_SEC = 7;
 
 export const PILOT_RANKS: readonly PilotRank[] = [
   { id: 'kadet', icon: '🌱', title: 'Kadet Langit', minStars: 0, minSector: 1 },

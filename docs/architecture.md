@@ -13,7 +13,7 @@ Math Fighter dibangun sebagai aplikasi web statis yang ringan, cepat, dan bebas 
 | Rendering Game | **HTML5 Canvas 2D** | Resolusi virtual `480×760` dengan *DPR scaling* hingga `2×` |
 | Audio & Suara | **Web Audio API** + **Web Speech API** | Efek suara disintesis real-time (tanpa file MP3 eksternal) + pembacaan `id-ID` |
 | Penyimpanan | **Web `localStorage`** | Skema terversi (`schemaVersion: 2`) dengan migrasi & pemulihan JSON rusak |
-| Pengujian | **Vitest 3** | 9 suite pengujian terautomasi (34 unit test) |
+| Pengujian | **Vitest 3** | 9 suite pengujian terautomasi (36 unit test) |
 | CI/CD | **GitHub Actions → GitHub Pages** | Otomatis jalankan `typecheck`, `test`, `build`, dan deploy setiap push ke `main` |
 
 ---
@@ -60,7 +60,7 @@ math-fighter/
 │       ├── guidelines.ts         # Konfigurasi default WHO/IDAI/AAP
 │       ├── parentalGate.ts       # Soal verifikasi dewasa & hashing PIN 4 digit
 │       └── screenTimeManager.ts  # Evaluasi kuota, jeda mata, jam malam, & reset harian
-└── tests/                        # 9 suite pengujian Vitest (34 test)
+└── tests/                        # 9 suite pengujian Vitest (36 test)
 ```
 
 ---
@@ -101,13 +101,13 @@ flowchart TD
 ## 5. Pengujian & CI/CD
 
 ### Suite Pengujian (`npm test`)
-Terdapat **9 file pengujian (34 unit test)** di folder `tests/`:
+Terdapat **9 file pengujian (36 unit test)** di folder `tests/`:
 - `curriculum.test.ts` — stress test ~2.500+ soal lintas 12 level, akurasi matematis pecahan beda penyebut (`gcd === 1`), non-spoiler hints, dan strategi *mental math* olimpiade.
 - `adaptiveEngine.test.ts` — progresi kesulitan bertahap, kunci rentang jenjang, *spaced repetition* 24h/3d/7d, anti-pengulangan topik berturut-turut, dan kasus *interleaved review* Kelas 3.
 - `hudSync.test.ts` — verifikasi *diff-based HUD* dan status aksesibilitas/peringatan non-warna.
 - `screenTimeManager.test.ts` & `parentalGate.test.ts` — kuota harian, reset ganti hari, jam malam melewati tengah malam, PIN & verifikasi dewasa.
 - `profileStore.test.ts` — multi-profil, migrasi skema v1→v2, pemulihan JSON rusak.
-- `missionDirector.test.ts`, `skyTransition.test.ts`, `starRewards.test.ts` — tema sektor, interpolasi langit, pangkat pilot, & pembukaan pesawat.
+- `missionDirector.test.ts`, `skyTransition.test.ts`, `starRewards.test.ts` — tema sektor, kurva perlawanan musuh & *bullet cap* Sektor 1–15+, interpolasi langit, pangkat pilot, & pembukaan pesawat.
 
 ### Pipeline Deploy (`.github/workflows/deploy.yml`)
 Setiap *push* ke branch `main` otomatis menjalankan:

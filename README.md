@@ -5,7 +5,7 @@
 [![Deploy to GitHub Pages](https://github.com/ambarwariagus/math-fighter/actions/workflows/deploy.yml/badge.svg)](https://github.com/ambarwariagus/math-fighter/actions/workflows/deploy.yml)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)
-![Vitest](https://img.shields.io/badge/Vitest-34%20Tests-6E9F18?logo=vitest&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-36%20Tests-6E9F18?logo=vitest&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/License-MIT-22C55E)
 
 🚀 **Mainkan Langsung:** [https://ambarwariagus.github.io/math-fighter/](https://ambarwariagus.github.io/math-fighter/)
@@ -23,7 +23,7 @@ Berjalan **100% di browser** (*zero runtime dependencies*, tanpa server, tanpa i
 - **Matematika sebagai Energi Permainan:** Tahap *Pra-Terbang* 2 langkah (Bahan Bakar → Amunisi), isi ulang otomatis maupun proaktif, dan *Bengkel Perisai* ramah anak tanpa hukuman keras.
 - **Kurikulum Adaptif Level 1–12 Berstandar Internasional:** Diselaraskan dengan **Singapore Math**, **Common Core (CCSS-M K–6)**, **Cambridge Primary**, **UK National Curriculum**, dan **Kurikulum Merdeka**, lengkap dengan *spaced repetition* (24 jam → 3 hari → 7 hari) dan rotasi topik anti-kembar.
 - **Petunjuk *Mental Math* Non-Spoiler:** Strategi kontekstual sesuai pola angka (*Make 10*, *Bridge Through 10*, *Place Value Split*, *Shopkeeper*, *Angka Cantik*, sifat distributif, dan *benchmark percentages*) disertai visual konkret SVG serta pembacaan suara Bahasa Indonesia.
-- **Misi Tak Terbatas & Progresi Hanggar:** 5 siklus langit siang→malam, Mini-Boss berkala, **Star Power** (Laser Kembar), **7 Pangkat Pilot**, dan **7 Pesawat** yang dapat dibuka.
+- **Misi Tak Terbatas, Evolusi Musuh, & Progresi Hanggar:** 5 siklus langit siang→malam, Mini-Boss & UFO dengan tembakan ber-tanda peringatan (*telegraphed*), Drone *Seeker*, Asteroid *Splitter*, **Star Power** (Laser Kembar), **Magnet Bintang**, **7 Pangkat Pilot**, dan **7 Pesawat** yang dapat dibuka.
 - **Kesehatan Layar & Panel Orang Tua:** Batas waktu harian per kelompok usia (reset otomatis setiap ganti hari), pengingat **Jeda Mata 20-20-20** 3 langkah dengan panduan audio otomatis untuk semua jenjang, **Kunci Jam Malam**, serta **Panel Orang Tua** ber-PIN/verifikasi dengan laporan penguasaan per materi.
 - **Aksesibel & Responsif Lintas Perangkat:** Mendukung kontrol sentuh *multi-touch* (HP & iPad), keyboard penuh (`WASD`/Panah, `Spasi`, `1–4`, `Tab`, `Esc`), *focus trap* modal, dan *safe-area* layar ber-notch.
 

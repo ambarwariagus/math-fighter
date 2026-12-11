@@ -32,13 +32,31 @@ Dirancang untuk menjaga *flow state* anak sesuai kelompok usia (sumber: `src/gam
 
 ---
 
-## 3. Sektor Tak Terbatas & Mini-Boss
+## 3. Sektor Tak Terbatas, Evolusi Musuh, & Mini-Boss
 
 Misi berjalan tanpa batas (*endless mission*) dengan transisi langit siang→malam yang halus (`src/game/skyTransition.ts` & `src/game/missionDirector.ts`):
 
-- **5 Tema Siklus Langit:** *Langit Pagi* → *Siang Cerah* → *Senja Jingga* → *Malam Berbintang* → *Galaksi Angkasa* (berulang dengan nomor siklus dan intensitas meningkat).
-- **Mini-Boss:** Muncul di akhir setiap **sektor genap** (Sektor 2, 4, 6, ...), dengan HP yang disesuaikan jenjang dan nomor sektor (`base 5` TK, `7` SD 1–2, `9` SD 3–6, ditambah `+2` tiap 2 sektor hingga batas maksimum).
-- **Kecepatan Musuh Adaptif:** Faktor kecepatan `0,72×` (TK), `0,86×` (SD 1–2), `1,00×` (SD 3–4), dan `1,12×` (SD 5–6) agar anak usia dini tetap nyaman mengendalikan pesawat.
+- **5 Tema Siklus Langit:** *Langit Pagi* → *Siang Cerah* → *Senja Jingga* → *Malam Berbintang* → *Galaksi Angkasa* (berulang dengan nomor siklus).
+- **Durasi & Kuota Sektor Tahan Lama:** Dimulai dari `13` musuh (Sektor 1), naik `+3` per sektor hingga batas `45` musuh (Sektor 12+), sehingga setiap sektor berdurasi ~35–75 detik dan selaras dengan siklus Jeda Mata 15 menit.
+- **Mini-Boss:** Muncul di akhir setiap **sektor genap** (Sektor 2, 4, 6, ...), dengan HP substansial sesuai jenjang & sektor (TK `18–42 HP`, SD 1–2 `23–53 HP`, SD 3–4 `28–64 HP`, SD 5–6 `32–68 HP`), serta **Fase 2** saat HP ≤ 50% (notifikasi `⚡ Bos Fase 2!`, visor menyala oranye, & gerak lebih lincah).
+- **Kecepatan Musuh Adaptif:** Faktor kecepatan `0,72×` (TK), `0,86×` (SD 1–2), `1,00×` (SD 3–4), dan `1,12×` (SD 5–6).
+
+### Kurva Perlawanan Musuh Bertahap (Sektor 1 – 15+)
+
+Perlawanan musuh meningkat secara landai mengikuti sektor dan jenjang agar perjalanan menuju **Pesawat Emas (Sektor 15)** terasa seru, tahan lama lintas sesi harian, sekaligus tetap adil:
+
+| Sektor | Evolusi Musuh & Pola Serangan |
+|---|---|
+| **Sektor 1–3** | Pemanasan (Asteroid & Drone standar; UFO naik ke 2 HP di S3). Mini-Boss Sektor 2 menembakkan **1 bola energi pelan** dengan peringatan kedip `0,55–0,7 detik`. |
+| **Sektor 4–5** | **Formasi Berpasangan** (2 musuh dengan celah menghindar lebar) & **UFO Penembak** (1 bola plasma pelan). Mini-Boss Fase 2 mulai memakai pola 2 bola lebar (SD 1–6). |
+| **Sektor 6–9** | **Drone Pengejar Lembut (*Seeker*, S6+)** bercincin oranye, **Drone Berlapis (2 HP, S7+)** bercincin biru es, & **UFO 3 HP (S8+)**. |
+| **Sektor 10–14** | **Asteroid Pecah (*Splitter*, 3 HP)** ber-retak kuning terbelah jadi 2 pecahan kecil saat hancur. Mini-Boss Fase 2 (SD 3–6) memakai kipas 3 bola lebar & pelan. |
+| **Sektor 15+** | **Batas Aman (*Asymptotic Cap*)**: kecepatan peluru, HP bos, dan kuota sektor berhenti naik agar Sektor 15–20+ tetap bisa ditaklukkan. |
+
+### Pengaman *Fair-Play* & Bonus Pickup
+- **Batas Peluru & Musuh di Layar:** Maksimal **2 bola / 5 musuh** (TK), **3 bola / 6 musuh** (SD 1–2), dan **4 bola / 7 musuh** (SD 3–6) pada satu waktu — kecepatan peluru selalu jauh lebih lambat dari kecepatan pesawat pemain (`330 px/s`).
+- **Pembersihan Peluru Otomatis:** Seluruh peluru musuh otomatis hilang setiap selesai menjawab soal (Stasiun Bahan Bakar, Amunisi, Bengkel Perisai) atau saat Mini-Boss kalah.
+- **Pickup Bonus Baru:** Selain `⭐ Bintang`, `⛽ +10% Bahan Bakar`, dan `⚡ +4 Amunisi`, Mini-Boss & UFO dapat menjatuhkan **`🛡️ Perisai +1`** (saat perisai berkurang) dan **`🧲 Magnet Bintang`** (menarik semua bintang & drop selama 6 detik).
 
 ---
 
@@ -47,8 +65,8 @@ Misi berjalan tanpa batas (*endless mission*) dengan transisi langit siang→mal
 Sumber: `src/game/starRewards.ts` & `src/storage/profileStore.ts`.
 
 ### Star Power (Laser Kembar)
-- Setiap mengumpulkan kelipatan **`250` skor** dalam satu misi, **Star Power** aktif otomatis:
-  - **Laser Kembar (`⚡2x`)** selama **8 detik**.
+- Setiap mengumpulkan kelipatan **`400` skor** dalam satu misi (~1–2× per sektor), **Star Power** aktif otomatis:
+  - **Laser Kembar (`⚡2x`)** selama **7 detik**.
   - Memulihkan **`+1 Perisai`** bila perisai belum penuh.
 
 ### 7 Pangkat Pilot

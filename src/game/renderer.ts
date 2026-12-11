@@ -5,6 +5,7 @@ import type {
   BackgroundLayerItem,
   Bullet,
   Enemy,
+  EnemyBullet,
   FloatingText,
   Particle,
   PlayerShip,
@@ -17,11 +18,13 @@ export interface RenderState {
   clouds: BackgroundLayerItem[];
   player: PlayerShip;
   bullets: Bullet[];
+  enemyBullets: EnemyBullet[];
   enemies: Enemy[];
   pickups: StarPickup[];
   particles: Particle[];
   floatingTexts: FloatingText[];
   timeSec: number;
+  shakeIntensity: number;
   preflightMode: boolean;
 }
 
@@ -69,6 +72,11 @@ export class GameRenderer {
     const ctx = this.ctx;
     ctx.save();
     ctx.scale(this.dpr, this.dpr);
+    if (state.shakeIntensity > 0) {
+      const sx = Math.sin(state.timeSec * 55) * state.shakeIntensity;
+      const sy = Math.cos(state.timeSec * 47) * state.shakeIntensity * 0.7;
+      ctx.translate(sx, sy);
+    }
 
     // 1. Smooth 3-stop sky gradient
     const skyGrad = ctx.createLinearGradient(0, 0, 0, VIRTUAL_HEIGHT);
@@ -130,9 +138,12 @@ export class GameRenderer {
       this.drawPickup(ctx, p, state.timeSec);
     }
 
-    // 5. Bullets
+    // 5. Bullets (player lasers + enemy energy orbs)
     for (const b of state.bullets) {
       this.drawBullet(ctx, b);
+    }
+    for (const eb of state.enemyBullets) {
+      this.drawEnemyBullet(ctx, eb);
     }
 
     // 6. Enemies
@@ -243,6 +254,30 @@ export class GameRenderer {
     ctx.restore();
   }
 
+  private drawEnemyBullet(ctx: CanvasRenderingContext2D, eb: EnemyBullet): void {
+    const pulseR = eb.radius * (1.28 + 0.16 * Math.sin(eb.pulse));
+    ctx.save();
+    // Outer warning glow (distinct magenta-rose orb vs player yellow/blue laser)
+    ctx.fillStyle = 'rgba(244, 63, 94, 0.36)';
+    ctx.beginPath();
+    ctx.arc(eb.x, eb.y, pulseR * 1.35, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = eb.color;
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(eb.x, eb.y, eb.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(eb.x - 1.5, eb.y - 1.5, eb.radius * 0.38, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   private drawPickup(ctx: CanvasRenderingContext2D, p: StarPickup, timeSec: number): void {
     ctx.save();
     const scale = 1 + 0.1 * Math.sin(timeSec * 6 + p.pulse);
@@ -269,7 +304,7 @@ export class GameRenderer {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('⛽', 0, 1);
-    } else {
+    } else if (p.kind === 'ammo_drop') {
       ctx.fillStyle = '#38bdf8';
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2;
@@ -282,6 +317,32 @@ export class GameRenderer {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('⚡', 0, 1);
+    } else if (p.kind === 'shield_drop') {
+      ctx.fillStyle = '#22c55e';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 14px Lexend, Andika, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🛡️', 0, 1);
+    } else {
+      ctx.fillStyle = '#8b5cf6';
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 14px Lexend, Andika, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🧲', 0, 1);
     }
 
     ctx.restore();
@@ -312,14 +373,38 @@ export class GameRenderer {
       ctx.fill();
       ctx.stroke();
 
-      // Cute craters
+      // Cute craters (plus glowing fracture lines on Splitter asteroids)
       ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
       ctx.beginPath();
       ctx.arc(-e.radius * 0.25, -e.radius * 0.15, e.radius * 0.2, 0, Math.PI * 2);
       ctx.arc(e.radius * 0.28, e.radius * 0.22, e.radius * 0.14, 0, Math.PI * 2);
       ctx.fill();
+      if (e.behavior === 'splitter') {
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-e.radius * 0.55, -e.radius * 0.2);
+        ctx.lineTo(0, 2);
+        ctx.lineTo(e.radius * 0.52, -e.radius * 0.18);
+        ctx.moveTo(0, 2);
+        ctx.lineTo(-e.radius * 0.12, e.radius * 0.55);
+        ctx.stroke();
+      }
     } else if (e.kind === 'drone') {
-      // Friendly round mechanical drone with eyes
+      // Friendly round mechanical drone with eyes (Seeker: amber ring, Armored 2-HP: cyan shield ring)
+      if (e.behavior === 'seeker') {
+        ctx.strokeStyle = 'rgba(251, 146, 60, 0.85)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, e.radius + 4, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (e.maxHp > 1) {
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.9)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, e.radius + 3.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.fillStyle = flash ? '#ffffff' : `hsl(${e.hue}, 82%, 58%)`;
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2.5;
@@ -388,15 +473,30 @@ export class GameRenderer {
       ctx.fill();
       ctx.stroke();
 
-      // Friendly boss face visor
+      // Friendly boss face visor (amber glow in Phase 2 when HP <= 50%)
+      const isPhase2 = e.hp <= Math.ceil(e.maxHp / 2);
       ctx.fillStyle = '#0f172a';
       ctx.beginPath();
       ctx.roundRect(-22, -16, 44, 14, 7);
       ctx.fill();
-      ctx.fillStyle = '#38bdf8';
+      ctx.fillStyle = isPhase2 ? '#fb923c' : '#38bdf8';
       ctx.beginPath();
       ctx.arc(-10, -9, 3.5, 0, Math.PI * 2);
       ctx.arc(10, -9, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Telegraphed shot charge glow (0.55–0.7s warning before Boss or UFO fires!)
+    if (e.chargeTimer > 0) {
+      const chargePulse = 0.55 + 0.45 * Math.sin(timeSec * 28);
+      const gunY = e.kind === 'boss' ? 28 : 18;
+      ctx.fillStyle = `rgba(254, 240, 138, ${chargePulse * 0.65})`;
+      ctx.beginPath();
+      ctx.arc(0, gunY, e.kind === 'boss' ? 14 : 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f43f5e';
+      ctx.beginPath();
+      ctx.arc(0, gunY, e.kind === 'boss' ? 7 : 4.5, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -550,6 +650,18 @@ export class GameRenderer {
       ctx.arc(0, 0, 40, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+    }
+
+    // Star Magnet purple aura ring while magnet pickup is active
+    if (player.magnetTimer > 0) {
+      const magPulse = 0.45 + 0.35 * Math.sin(timeSec * 10);
+      ctx.strokeStyle = `rgba(192, 132, 252, ${magPulse})`;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([7, 6]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 44, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
     }
 
     // Protective bubble glow when invulnerable

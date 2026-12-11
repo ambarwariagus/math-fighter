@@ -1,5 +1,5 @@
 import type { GradePreset } from '../math/types';
-import type { EnemyKind, SectorTheme } from './types';
+import type { EnemyCombatProfile, EnemyKind, SectorTheme } from './types';
 
 interface BaseTheme {
   name: string;
@@ -65,7 +65,7 @@ export function getSectorTheme(sector: number, gradePreset: GradePreset): Sector
   const sectorBoost = 1 + Math.min(0.85, (safeSector - 1) * 0.065);
   const spawnIntervalSec = Math.max(
     0.72,
-    (1.65 - Math.min(0.75, (safeSector - 1) * 0.055)) / Math.max(0.8, gradeFactor)
+    (1.58 - Math.min(0.68, (safeSector - 1) * 0.052)) / Math.max(0.82, gradeFactor)
   );
 
   return {
@@ -75,7 +75,7 @@ export function getSectorTheme(sector: number, gradePreset: GradePreset): Sector
     skyBottom: base.skyBottom,
     cloudColor: base.cloudColor,
     starAlpha: base.starAlpha,
-    enemiesToClear: Math.min(18, 7 + Math.floor(safeSector * 1.1)),
+    enemiesToClear: Math.min(45, 13 + (safeSector - 1) * 3),
     spawnIntervalSec: Math.round(spawnIntervalSec * 100) / 100,
     speedMultiplier: Math.round(gradeFactor * sectorBoost * 100) / 100,
     hasBoss: safeSector % 2 === 0,
@@ -98,6 +98,130 @@ export function pickEnemyKindForSector(sector: number, rng: () => number = Math.
 }
 
 export function getBossHpForSector(sector: number, gradePreset: GradePreset): number {
-  const base = gradePreset === 'tk' ? 5 : gradePreset === 'sd12' ? 7 : 9;
-  return base + Math.min(14, Math.floor(sector / 2) * 2);
+  const tier = Math.max(1, Math.floor(Math.max(2, sector) / 2));
+  if (gradePreset === 'tk') {
+    return 14 + Math.min(28, tier * 4);
+  }
+  if (gradePreset === 'sd12') {
+    return 18 + Math.min(35, tier * 5);
+  }
+  if (gradePreset === 'sd34') {
+    return 22 + Math.min(42, tier * 6);
+  }
+  return 26 + Math.min(42, tier * 6);
+}
+
+/**
+ * Balanced Sector 1–15+ enemy resistance curve:
+ * - Sector 1–3: Warmup; Mini-Boss (S2) fires 1 slow telegraphed orb.
+ * - Sector 4–5: UFOs start firing occasional slow plasma shots; Boss Phase 2 uses gentle 2-orb spread for SD 3–6.
+ * - Sector 6–9: Seeker drones unlock with gentle horizontal tracking.
+ * - Sector 10–14: Splitter asteroids (2 HP -> 2 small fragments) unlock; Boss Phase 2 uses wide 3-orb fan for SD 3–6.
+ * - Sector 15+: All speeds and bullet caps stay asymptotically bounded so Sector 15–20+ remain fair and playable.
+ */
+export function getEnemyCombatProfile(
+  sector: number,
+  gradePreset: GradePreset
+): EnemyCombatProfile {
+  const safeSector = Math.max(1, Math.floor(sector));
+  const sectorProgress = Math.min(13, Math.max(0, safeSector - 2)); // caps at Sector 15
+
+  const maxActiveEnemyBullets =
+    gradePreset === 'tk' ? 2 : gradePreset === 'sd12' ? 3 : 4;
+  const maxEnemiesOnScreen =
+    gradePreset === 'tk' ? 5 : gradePreset === 'sd12' ? 6 : 7;
+
+  const baseBulletSpeed: Record<GradePreset, number> = {
+    tk: 145,
+    sd12: 170,
+    sd34: 192,
+    sd56: 210,
+  };
+  const enemyBulletSpeed = Math.round(baseBulletSpeed[gradePreset] + sectorProgress * 3.2);
+
+  const baseBossInterval: Record<GradePreset, number> = {
+    tk: 3.4,
+    sd12: 3.0,
+    sd34: 2.7,
+    sd56: 2.5,
+  };
+  const minBossInterval: Record<GradePreset, number> = {
+    tk: 2.6,
+    sd12: 2.2,
+    sd34: 1.95,
+    sd56: 1.8,
+  };
+  const bossFireIntervalSec =
+    Math.round(
+      Math.max(
+        minBossInterval[gradePreset],
+        baseBossInterval[gradePreset] - sectorProgress * 0.06
+      ) * 100
+    ) / 100;
+
+  const isUpperGrade = gradePreset === 'sd34' || gradePreset === 'sd56';
+  const bossShotCountPhase1 = isUpperGrade && safeSector >= 10 ? 2 : 1;
+  let bossShotCountPhase2 = 1;
+  if (gradePreset === 'sd12' && safeSector >= 4) {
+    bossShotCountPhase2 = 2;
+  } else if (isUpperGrade) {
+    bossShotCountPhase2 = safeSector >= 10 ? 3 : safeSector >= 4 ? 2 : 1;
+  }
+
+  const ufoCanShoot = safeSector >= 4;
+  const baseUfoInterval: Record<GradePreset, number> = {
+    tk: 4.5,
+    sd12: 3.9,
+    sd34: 3.4,
+    sd56: 3.1,
+  };
+  const ufoFireIntervalSec =
+    Math.round(
+      Math.max(2.3, baseUfoInterval[gradePreset] - Math.min(11, Math.max(0, safeSector - 4)) * 0.07) *
+        100
+    ) / 100;
+
+  const pairRates: Record<GradePreset, number> = {
+    tk: 0.16,
+    sd12: 0.22,
+    sd34: 0.28,
+    sd56: 0.32,
+  };
+  const armoredDroneRates: Record<GradePreset, number> = {
+    tk: 0.25,
+    sd12: 0.35,
+    sd34: 0.42,
+    sd56: 0.48,
+  };
+  const seekerRates: Record<GradePreset, number> = {
+    tk: 0.22,
+    sd12: 0.3,
+    sd34: 0.38,
+    sd56: 0.44,
+  };
+  const splitterRates: Record<GradePreset, number> = {
+    tk: 0.2,
+    sd12: 0.28,
+    sd34: 0.35,
+    sd56: 0.42,
+  };
+
+  const telegraphDurationSec =
+    gradePreset === 'tk' ? 0.7 : gradePreset === 'sd12' ? 0.62 : 0.55;
+
+  return {
+    maxActiveEnemyBullets,
+    maxEnemiesOnScreen,
+    enemyBulletSpeed,
+    bossFireIntervalSec,
+    bossShotCountPhase1,
+    bossShotCountPhase2,
+    ufoCanShoot,
+    ufoFireIntervalSec,
+    pairSpawnChance: safeSector >= 4 ? pairRates[gradePreset] : 0,
+    armoredDroneChance: safeSector >= 7 ? armoredDroneRates[gradePreset] : 0,
+    seekerChance: safeSector >= 6 ? seekerRates[gradePreset] : 0,
+    splitterChance: safeSector >= 10 ? splitterRates[gradePreset] : 0,
+    telegraphDurationSec,
+  };
 }
