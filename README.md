@@ -1,46 +1,115 @@
-# ✈️ Math Fighter — Game Edukasi Matematika TK–SD
+# ✈️ Math Fighter
 
-**Math Fighter** adalah game web *vertical shooter* ramah anak untuk melatih kemampuan berhitung dari jenjang **TK (Fase Fondasi)** hingga **SD Kelas 6 (Fase C Kurikulum Merdeka)**. Seluruh aplikasi berjalan 100% di sisi browser (*static web app*) tanpa server dan siap dipublikasikan gratis di **GitHub Pages**.
+**Game edukasi matematika *vertical shooter* ramah anak untuk jenjang TK hingga SD Kelas 6.**
 
-## Fitur Utama
+[![Deploy to GitHub Pages](https://github.com/ambarwariagus/math-fighter/actions/workflows/deploy.yml/badge.svg)](https://github.com/ambarwariagus/math-fighter/actions/workflows/deploy.yml)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-34%20Tests-6E9F18?logo=vitest&logoColor=white)
+![License: MIT](https://img.shields.io/badge/License-MIT-22C55E)
 
-- **Profil Pilot & Pra-Terbang (*Pre-Flight Check*)**: Anak memasukkan nama, memilih jenjang & warna pesawat, lalu **wajib menyelesaikan soal awal** untuk mengisi tangki bahan bakar & amunisi sebelum pesawat lepas landas.
-- **Soal sebagai Bahan Bakar & Amunisi**:
-  - Bahan bakar berkurang perlahan saat terbang → habis → muncul **Stasiun Bahan Bakar** (soal matematika).
-  - Amunisi berkurang saat menembak → habis → muncul **Stasiun Amunisi** (soal matematika).
-  - Tanpa *game over* yang menghukum keras; perisai yang habis bisa diperbaiki lewat soal bengkel atau mendarat aman.
-- **Misi Tak Terbatas (*Endless Mission*) & Kesulitan Adaptif**:
-  - Gelombang sektor langit/angkasa tanpa batas lengkap dengan Mini-Boss berkala.
-  - **Adaptive Math Engine (Level 1–12)** menyesuaikan tingkat kesulitan otomatis berdasarkan akurasi, *streak*, kecepatan jawab, serta *spaced review* untuk topik yang pernah salah.
-  - Visual benda konkret SVG + fitur **Bacakan Soal (Suara Bahasa Indonesia)** untuk membantu anak TK.
-- **Pengingat Waktu Layar Sehat (*Screen Time Guard*)** berbasis pedoman **WHO, IDAI, AAP, & Aturan Mata 20-20-20**:
-  - Pengingat istirahat mata 20 detik setiap 15–20 menit.
-  - Batas waktu harian sesuai kelompok usia (default 25–50 menit) + peringatan lembut 5 menit terakhir.
-  - **Bedtime Guard** (kunci jam malam otomatis).
-  - **Panel Orang Tua** terlindungi *Parental Gate* (PIN 4 digit atau soal dewasa) berisi laporan penguasaan materi & pengaturan batas waktu.
-- **Kontrol Ganda**: Nyaman di **HP/Tablet** (seret jari + mode Auto-Fire ramah TK) maupun **Laptop/PC** (`WASD`/Panah + `Space`, angka `1–4` untuk jawab cepat).
+🚀 **Mainkan Langsung:** [https://ambarwariagus.github.io/math-fighter/](https://ambarwariagus.github.io/math-fighter/)
 
-## Menjalankan Secara Lokal
+---
+
+**Math Fighter** mengubah latihan berhitung menjadi petualangan pesawat angkasa yang menyenangkan tanpa *game over* menghukum. Soal matematika menjadi sumber **Bahan Bakar**, **Amunisi**, dan **Perisai** pesawat — dilengkapi mesin kesulitan adaptif **Level 1–12** berstandar internasional, petunjuk *mental math* non-spoiler ala Singapore Math & olimpiade SD, serta **penjaga waktu layar sehat** berbasis pedoman WHO, IDAI, AAP, dan aturan mata 20-20-20.
+
+Berjalan **100% di browser** (*zero runtime dependencies*, tanpa server, tanpa iklan, tanpa pelacakan) dan siap dimainkan di **HP, iPad/Tablet, maupun Laptop/PC**.
+
+---
+
+## ✨ Fitur Utama
+
+- **Matematika sebagai Energi Permainan:** Tahap *Pra-Terbang* 2 langkah (Bahan Bakar → Amunisi), isi ulang otomatis maupun proaktif, dan *Bengkel Perisai* ramah anak tanpa hukuman keras.
+- **Kurikulum Adaptif Level 1–12 Berstandar Internasional:** Diselaraskan dengan **Singapore Math**, **Common Core (CCSS-M K–6)**, **Cambridge Primary**, **UK National Curriculum**, dan **Kurikulum Merdeka**, lengkap dengan *spaced repetition* (24 jam → 3 hari → 7 hari) dan rotasi topik anti-kembar.
+- **Petunjuk *Mental Math* Non-Spoiler:** Strategi kontekstual sesuai pola angka (*Make 10*, *Bridge Through 10*, *Place Value Split*, *Shopkeeper*, *Angka Cantik*, sifat distributif, dan *benchmark percentages*) disertai visual konkret SVG serta pembacaan suara Bahasa Indonesia.
+- **Misi Tak Terbatas & Progresi Hanggar:** 5 siklus langit siang→malam, Mini-Boss berkala, **Star Power** (Laser Kembar), **7 Pangkat Pilot**, dan **7 Pesawat** yang dapat dibuka.
+- **Kesehatan Layar & Panel Orang Tua:** Batas waktu harian per kelompok usia (reset otomatis setiap ganti hari), pengingat **Jeda Mata 20-20-20** 3 langkah dengan panduan audio otomatis untuk semua jenjang, **Kunci Jam Malam**, serta **Panel Orang Tua** ber-PIN/verifikasi dengan laporan penguasaan per materi.
+- **Aksesibel & Responsif Lintas Perangkat:** Mendukung kontrol sentuh *multi-touch* (HP & iPad), keyboard penuh (`WASD`/Panah, `Spasi`, `1–4`, `Tab`, `Esc`), *focus trap* modal, dan *safe-area* layar ber-notch.
+
+---
+
+## 📚 Ringkasan Jenjang & Kurikulum
+
+| Jenjang | Usia | Level | Materi Utama |
+|---|---|---|---|
+| **TK / PAUD** | 4–6 thn | Lv 1–2 | Membilang visual 1–10, perbandingan banyak/sedikit, `+`/`−` bergambar hingga 10 (*number bonds*) |
+| **SD Kelas 1–2** | 6–8 thn | Lv 3–5 | `+`/`−` hingga 20 & 100, pasangan 10, `< = >`, perkalian `×2, ×3, ×4, ×5, ×10`, pembagian dasar, soal cerita 1 langkah |
+| **SD Kelas 3–4** | 9–10 thn | Lv 6–8 | Perkalian & pembagian hingga `12×12`, ratusan–ribuan, pecahan visual/senilai/penyebut sama, soal cerita 2 langkah, urutan operasi |
+| **SD Kelas 5–6** | 11–12 thn | Lv 9–12 | Pecahan penyebut berbeda & `pecahan × bulat`, desimal & persen (konversi), aljabar 1–2 langkah, bilangan negatif, pangkat dua, KPK, FPB, rata-rata |
+
+👉 Lihat pemetaan lengkap, contoh soal, dan tabel strategi *mental math* di **[docs/curriculum.md](./docs/curriculum.md)**.
+
+---
+
+## 📖 Dokumentasi Lengkap
+
+Seluruh penjelasan mendalam tersedia di folder [`docs/`](./docs/README.md):
+
+| Dokumen | Isi |
+|---|---|
+| [Kurikulum & Pedagogi](./docs/curriculum.md) | Pemetaan Level 1–12, standar internasional, strategi petunjuk olimpiade SD, mesin adaptif, & *spaced repetition* |
+| [Gameplay & Progresi](./docs/gameplay-and-progression.md) | Mekanika bahan bakar/amunisi, sektor & Mini-Boss, Star Power, 7 Pangkat Pilot, & 7 Pesawat Hanggar |
+| [Kesehatan Layar & Orang Tua](./docs/wellbeing-and-parents.md) | Pedoman WHO/IDAI/AAP, Jeda Mata 20-20-20, reset kuota harian, Panel Orang Tua, & privasi anak |
+| [Arsitektur & Pengujian](./docs/architecture.md) | Struktur kode, diagram arsitektur, keputusan desain UI/UX & aksesibilitas, unit test, & CI/CD |
+
+---
+
+## 🎮 Kontrol Permainan
+
+| Aksi | HP / iPad / Tablet | Laptop / PC |
+|---|---|---|
+| Gerak Pesawat | Seret jari (*drag*) atau ketuk tujuan (*tap-to-glide*) | `WASD` atau Panah (`↑ ↓ ← →`) |
+| Tembak Roket | Tombol **`🚀 Tembak`** (*multi-touch*) | `Spasi` atau klik **`🚀 Tembak`** |
+| Jawab Soal | Ketuk pilihan jawaban | Angka **`1`–`4`**, Panah + `Enter`, atau `Tab` |
+| Jeda / Kembali | Tombol **`⏸️`** | **`P`** atau **`Esc`** |
+
+---
+
+## 🚀 Memulai Secara Lokal
+
+### Prasyarat
+- **Node.js** `>= 20` (direkomendasikan Node.js 22 LTS)
+- **npm** `>= 10`
+
+### Instalasi & Menjalankan
 
 ```bash
+git clone https://github.com/ambarwariagus/math-fighter.git
+cd math-fighter
 npm install
 npm run dev
 ```
 
-## Pengujian & Build
+### Daftar Perintah
 
-```bash
-npm run typecheck
-npm test
-npm run build
-npm run preview
-```
+| Perintah | Deskripsi |
+|---|---|
+| `npm run dev` | Menjalankan server pengembangan lokal (Vite HMR) |
+| `npm run typecheck` | Memeriksa tipe TypeScript secara ketat (`tsc --noEmit`) |
+| `npm test` | Menjalankan seluruh unit test sekali (`vitest run`) |
+| `npm run test:watch` | Menjalankan Vitest dalam mode *watch* |
+| `npm run build` | Menjalankan `typecheck` dan membangun bundle produksi ke `./dist` |
+| `npm run preview` | Menjalankan pratinjau lokal hasil build produksi |
 
-## Deploy ke GitHub Pages (`github.io`)
+---
 
-Proyek ini sudah dilengkapi workflow otomatis di `.github/workflows/deploy.yml` dan konfigurasi path relatif (`base: './'`) di `vite.config.ts`:
+## 🌐 Deploy ke GitHub Pages
 
-1. Push repositori ini ke GitHub pada branch `main`.
-2. Buka **Settings → Pages** di repositori GitHub Anda.
-3. Pada bagian **Build and deployment → Source**, pilih **GitHub Actions**.
-4. Setiap *push* ke `main` akan otomatis menjalankan `typecheck`, `vitest`, `build`, dan menerbitkan game ke `https://<username>.github.io/<nama-repo>/`.
+Repositori ini telah dilengkapi workflow otomatis di [`.github/workflows/deploy.yml`](./.github/workflows/deploy.yml) dan konfigurasi path relatif (`base: './'`) di [`vite.config.ts`](./vite.config.ts):
+
+1. Pastikan branch utama di-push ke `main`.
+2. Di GitHub, buka **Settings → Pages → Build and deployment → Source** dan pilih **GitHub Actions**.
+3. Setiap *push* ke `main` akan otomatis menjalankan `typecheck` → `test` → `build` → deploy ke GitHub Pages.
+
+---
+
+## 🔒 Privasi & Keamanan Anak
+
+Math Fighter berjalan **100% lokal di browser** (`localStorage`). Tidak ada pembuatan akun online, tidak ada data anak yang dikirim ke server, tidak ada analitik pihak ketiga, dan tidak ada iklan.
+
+---
+
+## 📄 Lisensi
+
+Dirilis di bawah lisensi [MIT](./LICENSE).
